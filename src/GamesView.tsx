@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { GameAddDialog, GameDetail, GameEditDialog } from './components/GameDialogs';
 import { Header } from './components/Header';
+import { useFocusRequest } from './components/SearchAll';
 import { IconCheck, IconRefresh, IconSearch, IconStar } from './components/Icons';
 import { Poster } from './components/MediaDialogs';
 import { SettingsDialog } from './components/SettingsDialog';
@@ -54,6 +55,13 @@ export function GamesView({ shell }: { shell: Shell }) {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [f, setF] = useState<Filters>(NO_FILTERS);
   const [limit, setLimit] = useState(PAGE);
+  // The search across every tab asks to show an entry, or to search for something.
+  useFocusRequest('games', (r) => {
+    setStatus('all');
+    setF(NO_FILTERS);
+    setQuery(r.id ? '' : r.query);
+    if (r.id) setModal({ kind: 'open', id: r.id });
+  });
   const shownQuery = useDeferredValue(query);
   const shownF = useDeferredValue(f);
   const games = lib.games;

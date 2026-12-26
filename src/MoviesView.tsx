@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Header } from './components/Header';
+import { useFocusRequest } from './components/SearchAll';
 import { IconEye, IconRefresh, IconSearch, IconStar } from './components/Icons';
 import { MediaDetail } from './components/MediaDetail';
 import { fmtVotes, MediaAddDialog, MediaEditDialog, MediaManyDialog, Poster } from './components/MediaDialogs';
@@ -55,6 +56,15 @@ export function MoviesView({ shell, kind }: { shell: Shell; kind: MediaKind }) {
   const [genre, setGenre] = useState('');
   const [language, setLanguage] = useState('');
   const [limit, setLimit] = useState(PAGE);
+  // The search across every tab asks to show an entry, or to search for something.
+  useFocusRequest(kind === 'tv' ? 'tv' : 'movies', (r) => {
+    setStatus('all');
+    setProvider('');
+    setGenre('');
+    setLanguage('');
+    setQuery(r.id ? '' : r.query);
+    if (r.id) setModal({ kind: 'open', id: r.id });
+  });
   const [confirmMove, setConfirmMove] = useState(false);
   const shownQuery = useDeferredValue(query);
 

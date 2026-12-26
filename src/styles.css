@@ -843,3 +843,14 @@ html[data-tab-style='icons'] .mode-switch button { padding: 0 9px; position: rel
 .trash-row input { width: 16px; height: 16px; }
 .trash-main { display: flex; flex-direction: column; min-width: 0; }
 .trash-main .hint { font-size: 12px; }
+/* ---------- search every tab ---------- */
+.search-all { gap: 12px; }
+.search-all .search { width: 100%; max-width: none; flex: none; }
+.search-all-results { display: flex; flex-direction: column; gap: 14px; max-height: min(60vh, 560px); overflow-y: auto; }
+.search-group { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+.search-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 8px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.search-group-head .btn-link { text-transform: none; letter-spacing: 0; }
+.search-hit { display: flex; align-items: center; gap: 6px; border-radius: 8px; padding-right: 6px; }
+.search-hit[data-active='true'] { background: var(--surface2); }
+.search-hit-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 8px; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: 14px; }
+.search-hit-main .hint { font-size: 12px; }

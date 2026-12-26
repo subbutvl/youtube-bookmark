@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Header } from './components/Header';
+import { useFocusRequest } from './components/SearchAll';
 import { IconBookmark, IconClock, IconEdit, IconFilter, IconExternal, IconGrid, IconLink, IconList, IconReader, IconRefresh, IconRss, IconSearch, IconStar, IconSun, IconTrash } from './components/Icons';
 import { ReaderView } from './components/ReaderView';
 import { BoardMenu } from './components/BoardMenu';
@@ -318,6 +319,24 @@ export function RssView({ shell }: { shell: Shell }) {
   };
 
   const opened = openId ? lib.items.find((i) => i.id === openId) : undefined;
+
+  // The search across every tab asks to show a feed or an article, or to search for something.
+  useFocusRequest('rss', (r) => {
+    if (r.id?.startsWith('feed:')) {
+      setQuery('');
+      setScope(r.id.slice(5));
+      return;
+    }
+    const item = r.id ? store.getSnapshot().items.find((i) => i.id === r.id) : undefined;
+    setScope('all');
+    setShow('all');
+    setQuery(item ? '' : r.query);
+    if (item) {
+      setCursor(item.id);
+      setOpenId(item.id);
+      if (!item.read) void store.setRead([item.id], true);
+    }
+  });
 
   const open = useCallback(
     (i: RssItem) => {
