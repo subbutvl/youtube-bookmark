@@ -37,6 +37,8 @@ export class RssStore {
   refreshing = new Set<string>();
   /** Called with the articles a refresh brought in (not those of a newly followed feed). */
   onNewItems?: (items: RssItem[], feed: RssFeed) => void;
+  /** Articles whose feed text was stored this session; others get it on their next refresh. */
+  private indexed = new Set<string>();
 
   constructor(private readonly storage: RssStorage, private readonly fetchText: TextFetcher) {}
 
@@ -128,6 +130,9 @@ export class RssStore {
           byGuid.set(p.guid, next);
           changed.push(next);
           if (text) texts.push({ id: old.id, text });
+        } else if (text && !this.indexed.has(old.id)) {
+          // Articles from before full-text search, or whose text was never stored, get it now.
+          texts.push({ id: old.id, text });
         }
         continue;
       }
@@ -139,6 +144,7 @@ export class RssStore {
     }
     if (changed.length) await this.storage.saveItems(changed);
     if (texts.length) await this.storage.saveTexts(texts);
+    for (const t of texts) this.indexed.add(t.id);
     // Keep the newest articles; starred, saved and annotated ones always stay.
     const all = [...byGuid.values()].sort((a, b) => (b.publishedAt ?? b.fetchedAt).localeCompare(a.publishedAt ?? a.fetchedAt));
     const drop = all.slice(ITEMS_PER_FEED).filter((i) => !isKept(i)).map((i) => i.id);
