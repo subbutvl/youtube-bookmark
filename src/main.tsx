@@ -15,6 +15,7 @@ import { isTauri, MemoryStorage, SqliteStorage } from './lib/storage';
 import { backUpIfDue, finishRestore, setBackupStorage } from './lib/backups';
 import { mediaCountry, StoreProvider, ToastProvider } from './state';
 import { applyTabStyle, applyTypography } from './lib/typography';
+import { applyColorTheme } from './lib/themes';
 import './styles.css';
 
 applyTypography();
@@ -33,6 +34,7 @@ async function start() {
     if (restored) {
       applyTypography();
       applyTabStyle();
+      applyColorTheme();
     }
     const store = new LibraryStore(storage, undefined, import.meta.env.VITE_YOUTUBE_API_KEY ?? '');
     const linkStore = new LinkStore(storage.links, fetchPageMeta);
