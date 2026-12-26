@@ -12,6 +12,8 @@ import { QuickEdit, type QuickEditTarget } from './components/QuickEdit';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Viewer } from './components/Viewer';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
+import { LinkCheckDialog, LinkCheckField } from './components/LinkCheckDialog';
+import type { CheckProblem } from './lib/link-check';
 import type { AddResult } from './lib/library';
 import { TYPE_PLURALS, type Bookmark, type BookmarkType } from './lib/types';
 import { applyView, DEFAULT_VIEW, groupByDay, SORT_LABELS, type SortKey, type ViewState } from './lib/view';
@@ -27,6 +29,7 @@ type Modal =
   | { kind: 'settings' }
   | { kind: 'shortcuts' }
   | { kind: 'view'; id: string }
+  | { kind: 'check' }
   | null;
 
 const TYPES: BookmarkType[] = ['video', 'short', 'playlist', 'channel'];
@@ -512,6 +515,37 @@ export function YouTubeView({ shell }: { shell: Shell }) {
           setDensity={setDensity}
           details={{ label: 'Bookmark details', noun: 'bookmark', missing: store.needsMetadata.length, canFetch: store.hasApiKey, fetch: () => void fetchMetadata(store.needsMetadata.map((b) => b.id)) }}
           data={{ label: 'Import and export YouTube bookmarks', hint: 'Backups, the old app’s database, CSV or text.', onImport: () => setModal({ kind: 'io', only: 'import' }), onExport: () => setModal({ kind: 'io', only: 'export' }) }}
+          extra={<LinkCheckField recordKey="youtube" noun="bookmark" label="Removed and private videos" exists={(id) => lib.bookmarks.some((x) => x.id === id)} onOpen={() => setModal({ kind: 'check' })} />}
+        />
+      )}
+      {modal?.kind === 'check' && (
+        <LinkCheckDialog
+          recordKey="youtube"
+          title="Check for removed videos"
+          noun="bookmark"
+          items={lib.bookmarks.map((b) => ({ id: b.id, title: b.title, url: b.url }))}
+          blocked={store.hasApiKey ? undefined : 'Add your YouTube API key in Settings first; the check asks YouTube about each bookmark.'}
+          how="Asks YouTube which videos, Shorts, playlists and channels were removed or made private. It uses about 1 unit of your daily API quota (10,000) per 50 bookmarks, plus 1 for each channel saved by its @handle."
+          run={async (list, onProgress, signal) => {
+            const byId = new Map(lib.bookmarks.map((b) => [b.id, b]));
+            const problems: CheckProblem[] = [];
+            let done = 0;
+            for (let i = 0; i < list.length && !signal.aborted; i += 50) {
+              const chunk = list.slice(i, i + 50).map((it) => byId.get(it.id)).filter((b): b is Bookmark => !!b);
+              const found = await store.availability(chunk);
+              for (const b of chunk) {
+                const a = found.get(`${b.type}:${b.youtubeId}`) ?? 'ok';
+                if (a === 'removed') problems.push({ id: b.id, state: 'removed', reason: b.type === 'channel' ? 'YouTube no longer finds this channel' : `YouTube no longer shows this ${b.type === 'playlist' ? 'playlist' : 'video'}: it was removed or made private` });
+                else if (a === 'private') problems.push({ id: b.id, state: 'private', reason: 'It was made private' });
+              }
+              done += chunk.length;
+              onProgress(done, list.length);
+            }
+            return { problems, checked: done };
+          }}
+          onDelete={(ids) => void deleteIds(ids)}
+          onShow={(id) => showExisting(id)}
+          onClose={() => setModal(null)}
         />
       )}
     </div>

@@ -16,6 +16,8 @@ import { QuickLaunch } from './components/QuickLaunch';
 import { SettingsDialog } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { ShowMore } from './components/ShowMore';
+import { LinkCheckDialog, LinkCheckField } from './components/LinkCheckDialog';
+import { askDesktop, checkWebLinks } from './lib/link-check';
 import type { LinkAddResult } from './lib/link-store';
 import { FLAG_LABELS, isNew, LINK_FLAGS, SECTION_LABELS, type Link, type LinkFlag, type LinkSection } from './lib/link-types';
 import { applyLinkView, DEFAULT_LINK_VIEW, groupRows, linkKpis, linkTitle, LINK_SORT_LABELS, type LinkRow, type LinkSortKey, type LinkViewState } from './lib/link-view';
@@ -31,6 +33,7 @@ type Modal =
   | { kind: 'manage' }
   | { kind: 'import' }
   | { kind: 'export' }
+  | { kind: 'check' }
   | { kind: 'dups' }
   | { kind: 'settings' }
   | { kind: 'shortcuts' }
@@ -758,6 +761,21 @@ export function LinksView({ shell, section }: { shell: Shell; section: LinkSecti
             fetch: () => void fetchDetails([...store.needsMetadata, ...lib.links.filter((l) => l.metadataStatus === 'failed')].map((l) => l.id)),
           }}
           data={{ label: 'Import and export links', hint: 'Browser bookmarks, backups, CSV or text. Exports include all link tabs.', onImport: () => setModal({ kind: 'import' }), onExport: () => setModal({ kind: 'export' }) }}
+          extra={<LinkCheckField recordKey={section} noun="link" label="Dead links" exists={(id) => lib.links.some((x) => x.id === id)} onOpen={() => setModal({ kind: 'check' })} />}
+        />
+      )}
+      {modal?.kind === 'check' && (
+        <LinkCheckDialog
+          recordKey={section}
+          title={section === 'links' ? 'Check for dead links' : `Check ${tabName} links for dead ones`}
+          noun="link"
+          items={lib.links.map((l) => ({ id: l.id, title: linkTitle(l), url: l.url }))}
+          blocked={isTauri() ? undefined : 'Checking links works in the desktop app.'}
+          how="Opens each link in the background, six at a time, and lists pages that are gone (404), sites that no longer exist, and ones that didn’t answer. Sites that only block apps count as working."
+          run={(list, onProgress, signal) => checkWebLinks(list, askDesktop, onProgress, signal)}
+          onDelete={(ids) => void deleteIds(ids)}
+          onShow={(id) => setModal({ kind: 'open', id })}
+          onClose={() => setModal(null)}
         />
       )}
     </div>
