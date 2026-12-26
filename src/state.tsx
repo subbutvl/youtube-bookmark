@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { applyColorTheme } from './lib/themes';
 import type { GameStore } from './lib/game-store';
 import type { LibraryStore } from './lib/library';
 import type { LinkStore } from './lib/link-store';
@@ -265,6 +266,7 @@ export function useResolvedTheme(pref: ThemePref): 'light' | 'dark' {
   const theme = pref === 'system' ? (systemDark ? 'dark' : 'light') : pref;
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    applyColorTheme(undefined, theme);
   }, [theme]);
   return theme;
 }
