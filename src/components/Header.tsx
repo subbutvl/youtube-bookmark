@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { MODES, useGames, useLibrary, useLinks, useMedia, useReading, useRss, type Mode } from '../state';
+import { MODES, useGames, useLibrary, useLinks, useMedia, useReading, useRss, useSongs, type Mode } from '../state';
 
 /** Icons for the tab menu, shown when Settings has it as icons (or icons and text). */
 const TAB_ICONS: Record<Mode, ReactNode> = {
@@ -12,8 +12,9 @@ const TAB_ICONS: Record<Mode, ReactNode> = {
   tv: <IconTv size={16} />,
   books: <IconBook size={16} />,
   games: <IconGamepad size={17} />,
+  songs: <IconMusic size={16} />,
 };
-import { IconBook, IconBookmark, IconFilm, IconGamepad, IconGit, IconLink, IconList, IconMoon, IconPlus, IconRss, IconSettings, IconSun, IconTv, IconWiki, IconYouTube } from './Icons';
+import { IconBook, IconBookmark, IconFilm, IconGamepad, IconGit, IconLink, IconList, IconMoon, IconMusic, IconPlus, IconRss, IconSettings, IconSun, IconTv, IconWiki, IconYouTube } from './Icons';
 import { WindowControls } from './WindowControls';
 
 interface Props {
@@ -38,6 +39,7 @@ const PLACEHOLDERS: Partial<Record<Mode, string>> = {
   tv: 'Type a TV show name (any language) or paste an IMDb, Wikipedia or JustWatch link',
   games: 'Type a game’s name, or paste its Wikipedia link, and press Enter',
   books: 'Type a book, comic or magazine name, or paste its Wikipedia link, and press Enter',
+  songs: 'Type a song’s name, or paste a YouTube, Spotify or Wikipedia link, and press Enter',
 };
 
 /** The title bar shared by both libraries: mode switch, add box, import/export, help, settings and window buttons. */
@@ -49,14 +51,15 @@ export function Header({ mode, setMode, theme, toggleTheme, onQuickAdd, onAddMan
   const media = useMedia().items;
   const games = useGames().games.length;
   const books = useReading().items.length;
+  const songs = useSongs().songs.length;
   const counts = useMemo(() => {
-    const n: Partial<Record<Mode, number>> = { youtube: bookmarks, links: 0, git: 0, wiki: 0, movies: 0, tv: 0, games, books };
+    const n: Partial<Record<Mode, number>> = { youtube: bookmarks, links: 0, git: 0, wiki: 0, movies: 0, tv: 0, games, books, songs };
     for (const m of media) n[m.kind === 'tv' ? 'tv' : 'movies']! += 1;
     for (const l of links) n[l.section] = (n[l.section] ?? 0) + 1;
     const unread = items.reduce((k, i) => k + (i.read ? 0 : 1), 0);
     if (unread) n.rss = unread;
     return n;
-  }, [bookmarks, links, items, media, games, books]);
+  }, [bookmarks, links, items, media, games, books, songs]);
   const canAdd = true;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -70,7 +73,7 @@ export function Header({ mode, setMode, theme, toggleTheme, onQuickAdd, onAddMan
       </div>
       <div className="mode-switch" role="group" aria-label="Library">
         {MODES.map((m, i) => (
-          <button type="button" key={m.id} aria-pressed={mode === m.id} onClick={() => setMode(m.id)} aria-label={m.label} data-tip={`${m.label}${m.id === 'rss' && counts.rss ? `: ${counts.rss} unread` : ''} (Ctrl+${i + 1})`}>
+          <button type="button" key={m.id} aria-pressed={mode === m.id} onClick={() => setMode(m.id)} aria-label={m.label} data-tip={`${m.label}${m.id === 'rss' && counts.rss ? `: ${counts.rss} unread` : ''} (Ctrl+${(i + 1) % 10})`}>
             <span className="tab-icon">{TAB_ICONS[m.id]}</span>
             <span className="tab-label">{m.label}</span>
             {counts[m.id] != null && <span className="count">{counts[m.id]!.toLocaleString()}</span>}
@@ -89,7 +92,7 @@ export function Header({ mode, setMode, theme, toggleTheme, onQuickAdd, onAddMan
           onChange={(e) => setText(e.target.value)}
         />
         <button type="submit" className="btn btn-primary" disabled={!canAdd}><IconPlus /><span className="btn-label">Add</span></button>
-        <button type="button" className="btn" disabled={!canAdd || mode === 'rss' || mode === 'games' || mode === 'books'} onClick={() => { onAddMany(text.trim()); setText(''); }} title="Add several at once (Ctrl+Shift+N)" aria-label="Add many"><IconList size={15} /><span className="btn-label">Add many</span></button>
+        <button type="button" className="btn" disabled={!canAdd || mode === 'rss' || mode === 'games' || mode === 'books' || mode === 'songs'} onClick={() => { onAddMany(text.trim()); setText(''); }} title="Add several at once (Ctrl+Shift+N)" aria-label="Add many"><IconList size={15} /><span className="btn-label">Add many</span></button>
       </form>
       <div className="topbar-actions" data-tauri-drag-region>
         <button

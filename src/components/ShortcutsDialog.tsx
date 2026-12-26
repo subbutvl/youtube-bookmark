@@ -8,6 +8,7 @@ const GROUPS: { title: string; items: Shortcut[] }[] = [
     title: 'Everywhere',
     items: [
       { keys: ['Ctrl', '1…9'], action: 'Tabs: YouTube, Links, Git, Wikipedia, RSS, Movies, TV Shows, Books, Games' },
+      { keys: ['Ctrl', '0'], action: 'Songs tab' },
       { keys: ['/'], action: 'Search' },
       { keys: ['Esc'], action: 'Close a dialog or drawer' },
       { keys: ['?'], action: 'This list' },

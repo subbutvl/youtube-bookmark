@@ -55,4 +55,5 @@ export const IconWiki = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><p
 export const IconFilm = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" /></Svg>;
 export const IconTv = (p: P) => <Svg {...p}><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M8 21h8M8 2l4 4 4-4" /></Svg>;
 export const IconBook = (p: P) => <Svg {...p}><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 19V5M19 19v2H6" /></Svg>;
+export const IconMusic = (p: P) => <Svg {...p}><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></Svg>;
 export const IconGamepad = (p: P) => <Svg {...p}><path d="M7 8h10a4 4 0 0 1 4 4.5l-.6 3.6a2 2 0 0 1-3.5 1L15 15H9l-1.9 2.1a2 2 0 0 1-3.5-1L3 12.5A4 4 0 0 1 7 8z" /><path d="M8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01" /></Svg>;

@@ -386,6 +386,12 @@ fn migrations() -> Vec<Migration> {
         description: "rss boards, notes and full text",
         sql: include_str!("../migrations/0011_rss_boards_notes.sql"),
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 12,
+        description: "songs",
+        sql: include_str!("../migrations/0012_songs.sql"),
+        kind: MigrationKind::Up,
     }]
 }
 

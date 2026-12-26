@@ -5,12 +5,13 @@ import { GamesView } from './GamesView';
 import { LinksView } from './LinksView';
 import { MoviesView } from './MoviesView';
 import { RssView } from './RssView';
+import { SongsView } from './SongsView';
 import type { Bookmark } from './lib/types';
 import { MODES, useLibrary, usePref, useResolvedTheme, useStore, type Mode, type Shell, type ThemePref } from './state';
 import { YouTubeView } from './YouTubeView';
 
 /**
- * Switches between the tabs (YouTube, Links, Git, Wikipedia, RSS, Movies, TV Shows, Books, Games), remembering the last one for the next launch.
+ * Switches between the tabs (YouTube, Links, Git, Wikipedia, RSS, Movies, TV Shows, Books, Games, Songs), remembering the last one for the next launch.
  * The video player lives here so picture in picture keeps playing across the switch.
  */
 
@@ -27,7 +28,8 @@ export default function App() {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
-      const n = Number(e.key);
+      // Ctrl+1…9 are the first nine tabs; Ctrl+0 is the tenth.
+      const n = e.key === '0' ? 10 : Number(e.key);
       if (n >= 1 && n <= MODES.length) {
         e.preventDefault();
         setMode(MODES[n - 1].id);
@@ -53,6 +55,8 @@ export default function App() {
         <GamesView shell={shell} />
       ) : mode === 'books' ? (
         <BooksView shell={shell} />
+      ) : mode === 'songs' ? (
+        <SongsView shell={shell} />
       ) : (
         <LinksView key={mode} shell={shell} section={mode} />
       )}
