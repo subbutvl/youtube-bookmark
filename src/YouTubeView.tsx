@@ -4,6 +4,7 @@ import { AddDialog } from './components/AddDialog';
 import { BookmarkCard } from './components/BookmarkCard';
 import { EditDrawer } from './components/EditDrawer';
 import { Header } from './components/Header';
+import { useFocusRequest } from './components/SearchAll';
 import { IconClose, IconDownload, IconFilter, IconSearch } from './components/Icons';
 import { ImportExportDialog } from './components/ImportExportDialog';
 import { ManageDialog } from './components/ManageDialog';
@@ -108,6 +109,8 @@ export function YouTubeView({ shell }: { shell: Shell }) {
     }, 50);
     setTimeout(() => setFlashId((f) => (f === id ? null : f)), 1800);
   }, []);
+  // The search across every tab asks to show a bookmark, or to search for something.
+  useFocusRequest('youtube', (r) => (r.id ? showExisting(r.id) : setView((v) => ({ ...DEFAULT_VIEW, sort: v.sort, query: r.query }))));
 
   const reportAdd = useCallback((r: AddResult) => {
     setModal(null);

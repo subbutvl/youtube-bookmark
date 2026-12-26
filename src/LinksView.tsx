@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { DuplicatesDialog } from './components/DuplicatesDialog';
 import { Header } from './components/Header';
+import { useFocusRequest } from './components/SearchAll';
 import { IconChevronDown, IconClose, IconEdit, IconFilter, IconGrid, IconList, IconSearch, IconUpload } from './components/Icons';
 import { LinkAddDialog } from './components/LinkAddDialog';
 import { LinkCard, SiteIcon } from './components/LinkCard';
@@ -152,6 +153,8 @@ export function LinksView({ shell, section }: { shell: Shell; section: LinkSecti
     setTimeout(() => document.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
     setTimeout(() => setFlashId((f) => (f === id ? null : f)), 1800);
   }, [store, section, shell]);
+  // The search across every tab asks to show a link, or to search for something.
+  useFocusRequest(section, (r) => (r.id ? showExisting(r.id) : setView((v) => ({ ...DEFAULT_LINK_VIEW, sort: v.sort, query: r.query }))));
 
   const reportAdd = useCallback((r: LinkAddResult) => {
     setModal(null);
