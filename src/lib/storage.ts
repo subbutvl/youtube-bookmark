@@ -607,7 +607,7 @@ class SqliteLinkStorage implements LinkStorage {
 }
 
 const FEED_COLUMNS = ['id', 'url', 'title', 'site_url', 'description', 'folder', 'last_fetched_at', 'last_error', 'created_at'] as const;
-const ITEM_COLUMNS = ['id', 'feed_id', 'guid', 'title', 'url', 'summary', 'author', 'published_at', 'image_url', 'read', 'starred', 'fetched_at'] as const;
+const ITEM_COLUMNS = ['id', 'feed_id', 'guid', 'title', 'url', 'summary', 'author', 'published_at', 'image_url', 'read', 'starred', 'fetched_at', 'later'] as const;
 
 /** The RSS tab's tables (migration 0005). */
 class SqliteRssStorage implements RssStorage {
@@ -642,6 +642,7 @@ class SqliteRssStorage implements RssStorage {
         imageUrl: r.image_url,
         read: !!r.read,
         starred: !!r.starred,
+        later: !!r.later,
         fetchedAt: r.fetched_at,
       })),
     };
@@ -667,11 +668,11 @@ class SqliteRssStorage implements RssStorage {
 
   async saveItems(items: RssItem[]) {
     const updates = ITEM_COLUMNS.filter((c) => c !== 'id' && c !== 'fetched_at').map((c) => `${c} = excluded.${c}`).join(', ');
-    // 60 rows × 12 columns stays under SQLite's 999-parameter limit.
+    // 60 rows × 13 columns stays under SQLite's 999-parameter limit.
     for (const batch of chunk(items, 60)) {
       await this.db.execute(
         `INSERT INTO rss_items (${ITEM_COLUMNS.join(', ')}) VALUES ${placeholders(batch.length, ITEM_COLUMNS.length)} ON CONFLICT(id) DO UPDATE SET ${updates}`,
-        batch.flatMap((i) => [i.id, i.feedId, i.guid, i.title, i.url, i.summary, i.author, i.publishedAt, i.imageUrl, i.read ? 1 : 0, i.starred ? 1 : 0, i.fetchedAt]),
+        batch.flatMap((i) => [i.id, i.feedId, i.guid, i.title, i.url, i.summary, i.author, i.publishedAt, i.imageUrl, i.read ? 1 : 0, i.starred ? 1 : 0, i.fetchedAt, i.later ? 1 : 0]),
       );
     }
   }

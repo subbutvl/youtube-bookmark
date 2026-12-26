@@ -130,9 +130,13 @@ struct FetchedPage {
 
 /// Only the start of a page is needed: the <head> holds everything the app reads.
 const PAGE_LIMIT: usize = 768 * 1024;
+/// The reader view needs the whole article.
+const ARTICLE_LIMIT: usize = 6 * 1024 * 1024;
 
+/// `full` reads the whole page (for the reader view) instead of only its start.
 #[tauri::command]
-async fn fetch_page(url: String) -> Result<FetchedPage, String> {
+async fn fetch_page(url: String, full: Option<bool>) -> Result<FetchedPage, String> {
+    let limit = if full.unwrap_or(false) { ARTICLE_LIMIT } else { PAGE_LIMIT };
     let parsed = web_url(&url)?;
     let client = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 TubeMarks")
@@ -161,7 +165,7 @@ async fn fetch_page(url: String) -> Result<FetchedPage, String> {
     let mut body: Vec<u8> = Vec::new();
     while let Some(chunk) = res.chunk().await.map_err(|e| e.to_string())? {
         body.extend_from_slice(&chunk);
-        if body.len() >= PAGE_LIMIT {
+        if body.len() >= limit {
             break;
         }
     }
@@ -369,6 +373,12 @@ fn migrations() -> Vec<Migration> {
         version: 9,
         description: "reading",
         sql: include_str!("../migrations/0009_reading.sql"),
+        kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 10,
+        description: "rss read later",
+        sql: include_str!("../migrations/0010_rss_later.sql"),
         kind: MigrationKind::Up,
     }]
 }

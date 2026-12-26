@@ -25,6 +25,8 @@ export interface RssItem {
   imageUrl: string;
   read: boolean;
   starred: boolean;
+  /** Saved for later; like starred articles, never cleared. */
+  later: boolean;
   fetchedAt: string;
 }
 
@@ -33,5 +35,5 @@ export interface RssLibrary {
   items: RssItem[];
 }
 
-/** Articles kept per feed; older read ones are dropped (starred ones always stay). */
+/** Articles kept per feed; older read ones are dropped (starred and Read Later ones always stay). */
 export const ITEMS_PER_FEED = 200;

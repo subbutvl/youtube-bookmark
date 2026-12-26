@@ -104,6 +104,8 @@ describe('RssStore', () => {
     const first = store.getSnapshot().items.find((i) => i.guid === 'id-1')!;
     await store.setRead([first.id], true);
     await store.setStarred(first.id, true);
+    const second = store.getSnapshot().items.find((i) => i.guid !== 'id-1')!;
+    await store.setLater(second.id, true);
     expect(await store.refresh(feed.id)).toBe(0);
     expect(store.unreadCount()).toBe(1);
     expect((await store.follow('https://example.com/feed')).existed).toBe(true);
@@ -111,7 +113,8 @@ describe('RssStore', () => {
     const again = new RssStore(storage.rss, fetcher);
     await again.init();
     const kept = again.getSnapshot().items.find((i) => i.guid === 'id-1')!;
-    expect(kept).toMatchObject({ read: true, starred: true });
+    expect(kept).toMatchObject({ read: true, starred: true, later: false });
+    expect(again.getSnapshot().items.find((i) => i.id === second.id)).toMatchObject({ later: true });
     await again.markAllRead();
     expect(again.unreadCount()).toBe(0);
     await again.unfollow(feed.id);

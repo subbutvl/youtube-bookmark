@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { isTauri } from '../lib/storage';
 import { errorText, MINIMIZE_TO_TRAY_PREF, useLibrary, usePref, useStore, type Density, type ThemePref } from '../state';
 import { Dialog } from './Dialog';
@@ -14,9 +14,11 @@ interface Props {
   details?: { label: string; noun: string; missing: number; canFetch: boolean; fetch: () => void };
   /** Import and export for the current tab; each closes Settings and opens its own dialog. */
   data?: { label: string; hint: string; onImport: () => void; onExport: () => void };
+  /** Settings of the current tab, shown after import and export. */
+  extra?: ReactNode;
 }
 
-export function SettingsDialog({ onClose, theme, setTheme, density, setDensity, details, data }: Props) {
+export function SettingsDialog({ onClose, theme, setTheme, density, setDensity, details, data, extra }: Props) {
   const store = useStore();
   useLibrary(); // re-render when the key or library changes
   const [key, setKey] = useState('');
@@ -54,6 +56,7 @@ export function SettingsDialog({ onClose, theme, setTheme, density, setDensity, 
             </div>
           </div>
         )}
+        {extra}
         <div className="field">
           <span>Appearance</span>
           <div className="seg" role="group" aria-label="Theme">

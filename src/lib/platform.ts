@@ -147,3 +147,10 @@ export async function postJson(url: string, body: string): Promise<string> {
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<string>('post_json', { url, body });
 }
+
+/** Downloads a whole page for the reader view (desktop app only). */
+export async function fetchArticlePage(url: string): Promise<{ finalUrl: string; html: string }> {
+  if (!isTauri()) throw new Error('The reader view works in the desktop app only.');
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<{ finalUrl: string; html: string }>('fetch_page', { url, full: true });
+}

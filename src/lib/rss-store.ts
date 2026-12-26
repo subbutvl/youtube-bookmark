@@ -124,15 +124,15 @@ export class RssStore {
         }
         continue;
       }
-      const item: RssItem = { id: uid(), feedId: feed.id, ...p, read: false, starred: false, fetchedAt: at };
+      const item: RssItem = { id: uid(), feedId: feed.id, ...p, read: false, starred: false, later: false, fetchedAt: at };
       byGuid.set(p.guid, item);
       changed.push(item);
       added++;
     }
     if (changed.length) await this.storage.saveItems(changed);
-    // Keep the newest articles; starred ones always stay.
+    // Keep the newest articles; starred and Read Later ones always stay.
     const all = [...byGuid.values()].sort((a, b) => (b.publishedAt ?? b.fetchedAt).localeCompare(a.publishedAt ?? a.fetchedAt));
-    const drop = all.slice(ITEMS_PER_FEED).filter((i) => !i.starred).map((i) => i.id);
+    const drop = all.slice(ITEMS_PER_FEED).filter((i) => !i.starred && !i.later).map((i) => i.id);
     if (drop.length) await this.storage.deleteItems(drop);
     const dropped = new Set(drop);
     this.lib.items = [...this.lib.items.filter((i) => i.feedId !== feed.id), ...all.filter((i) => !dropped.has(i.id))];
@@ -201,6 +201,10 @@ export class RssStore {
 
   setStarred(id: string, starred: boolean) {
     return this.patchItems([id], (i) => (i.starred === starred ? null : { ...i, starred }));
+  }
+
+  setLater(id: string, later: boolean) {
+    return this.patchItems([id], (i) => (!!i.later === later ? null : { ...i, later }));
   }
 
   async updateFeed(id: string, patch: Partial<Pick<RssFeed, 'title' | 'folder'>>) {
