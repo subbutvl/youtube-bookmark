@@ -1,6 +1,19 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { MODES, useGames, useLibrary, useLinks, useMedia, useReading, useRss, type Mode } from '../state';
-import { IconBookmark, IconList, IconMoon, IconPlus, IconSettings, IconSun } from './Icons';
+
+/** Icons for the tab menu, shown when Settings has it as icons (or icons and text). */
+const TAB_ICONS: Record<Mode, ReactNode> = {
+  youtube: <IconYouTube size={17} />,
+  links: <IconLink size={16} />,
+  git: <IconGit size={16} />,
+  wiki: <IconWiki size={16} />,
+  rss: <IconRss size={16} />,
+  movies: <IconFilm size={16} />,
+  tv: <IconTv size={16} />,
+  books: <IconBook size={16} />,
+  games: <IconGamepad size={17} />,
+};
+import { IconBook, IconBookmark, IconFilm, IconGamepad, IconGit, IconLink, IconList, IconMoon, IconPlus, IconRss, IconSettings, IconSun, IconTv, IconWiki, IconYouTube } from './Icons';
 import { WindowControls } from './WindowControls';
 
 interface Props {
@@ -57,8 +70,9 @@ export function Header({ mode, setMode, theme, toggleTheme, onQuickAdd, onAddMan
       </div>
       <div className="mode-switch" role="group" aria-label="Library">
         {MODES.map((m, i) => (
-          <button type="button" key={m.id} aria-pressed={mode === m.id} onClick={() => setMode(m.id)} title={`${m.label}${m.id === 'rss' && counts.rss ? `: ${counts.rss} unread` : ''} (Ctrl+${i + 1})`}>
-            {m.label}
+          <button type="button" key={m.id} aria-pressed={mode === m.id} onClick={() => setMode(m.id)} aria-label={m.label} data-tip={`${m.label}${m.id === 'rss' && counts.rss ? `: ${counts.rss} unread` : ''} (Ctrl+${i + 1})`}>
+            <span className="tab-icon">{TAB_ICONS[m.id]}</span>
+            <span className="tab-label">{m.label}</span>
             {counts[m.id] != null && <span className="count">{counts[m.id]!.toLocaleString()}</span>}
           </button>
         ))}

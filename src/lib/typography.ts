@@ -51,3 +51,16 @@ export function applyTypography(size: FontSize = savedFontSize(), family: FontFa
   root.style.setProperty('zoom', String(ZOOM[size]));
   root.dataset.fontSize = size;
 }
+
+/** The tab menu at the top: words, icons (with a tooltip on hover), or both. */
+export type TabStyle = 'text' | 'icons' | 'both';
+export const TAB_STYLE_PREF = 'tab-style';
+
+export function savedTabStyle(): TabStyle {
+  const v = read(TAB_STYLE_PREF);
+  return v === 'icons' || v === 'both' ? v : 'text';
+}
+
+export function applyTabStyle(style: TabStyle = savedTabStyle()) {
+  document.documentElement.dataset.tabStyle = style;
+}

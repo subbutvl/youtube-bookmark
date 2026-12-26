@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { isTauri } from '../lib/storage';
 import { errorText, MINIMIZE_TO_TRAY_PREF, useLibrary, usePref, useStore, type Density, type ThemePref } from '../state';
-import { applyTypography, FONT_FAMILIES, FONT_FAMILY_PREF, FONT_SIZE_PREF, type FontFamily, type FontSize } from '../lib/typography';
+import { applyTabStyle, applyTypography, FONT_FAMILIES, FONT_FAMILY_PREF, FONT_SIZE_PREF, TAB_STYLE_PREF, type FontFamily, type FontSize, type TabStyle } from '../lib/typography';
 import { Dialog } from './Dialog';
 import { IconDownload, IconUpload } from './Icons';
 
@@ -28,6 +28,11 @@ export function SettingsDialog({ onClose, theme, setTheme, density, setDensity, 
   const [toTray, setToTray] = usePref<'on' | 'off'>(MINIMIZE_TO_TRAY_PREF, 'on');
   const [fontSize, setFontSize] = usePref<FontSize>(FONT_SIZE_PREF, 'medium');
   const [fontFamily, setFontFamily] = usePref<FontFamily>(FONT_FAMILY_PREF, 'inter');
+  const [tabStyle, setTabStyle] = usePref<TabStyle>(TAB_STYLE_PREF, 'text');
+  const pickTabStyle = (t: TabStyle) => {
+    setTabStyle(t);
+    applyTabStyle(t);
+  };
   const pickSize = (z: FontSize) => {
     setFontSize(z);
     applyTypography(z, fontFamily);
@@ -75,6 +80,15 @@ export function SettingsDialog({ onClose, theme, setTheme, density, setDensity, 
               <button type="button" key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
             ))}
           </div>
+        </div>
+        <div className="field">
+          <span>Tab menu</span>
+          <div className="seg" role="group" aria-label="Tab menu">
+            <button type="button" aria-pressed={tabStyle === 'text'} onClick={() => pickTabStyle('text')}>Text</button>
+            <button type="button" aria-pressed={tabStyle === 'icons'} onClick={() => pickTabStyle('icons')}>Icons</button>
+            <button type="button" aria-pressed={tabStyle === 'both'} onClick={() => pickTabStyle('both')}>Icons and text</button>
+          </div>
+          <span className="hint">With icons only, hover over a tab to see its name.</span>
         </div>
         <div className="field">
           <span>Text size</span>
