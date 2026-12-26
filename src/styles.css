@@ -813,3 +813,12 @@ html[data-tab-style='icons'] .mode-switch button { padding: 0 9px; position: rel
 .backup-status { font-size: 13px; }
 .backup-confirm { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface2); font-size: 13px; }
 .select-sm { height: 26px; padding: 0 6px; font-size: 12px; width: auto; display: inline-block; }
+
+/* ---------- trash ---------- */
+.trash-panel { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.trash-list { display: flex; flex-direction: column; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; }
+.trash-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.trash-row:last-child { border-bottom: 0; }
+.trash-row input { width: 16px; height: 16px; }
+.trash-main { display: flex; flex-direction: column; min-width: 0; }
+.trash-main .hint { font-size: 12px; }

@@ -51,6 +51,10 @@ const FETCH_CONCURRENCY = 4;
 export class LinkStore {
   private lib: LinkLibrary = { links: [], categories: [], tags: [] };
   private listeners = new Set<() => void>();
+  /** Called with what a delete removed (for the Trash). */
+  onRemoved?: (removed: Link[]) => void;
+  /** Called with the ids a restore brought back. */
+  onRestored?: (ids: string[]) => void;
   private fetching = new Set<string>();
   /** Links whose details are being fetched in bulk, for the progress banner. */
   progress: { done: number; total: number } | null = null;
@@ -313,20 +317,28 @@ export class LinkStore {
     await this.save(this.change(ids, (l) => (l.tagIds.includes(t.id) ? null : { ...l, tagIds: [...l.tagIds, t.id] })));
   }
 
-  async deleteLinks(ids: string[]): Promise<Link[]> {
+  async deleteLinks(ids: string[], opts: { quiet?: boolean } = {}): Promise<Link[]> {
     const set = new Set(ids);
     const removed = this.lib.links.filter((l) => set.has(l.id));
     await this.storage.deleteLinks(ids);
     this.lib.links = this.lib.links.filter((l) => !set.has(l.id));
     this.emit();
+    if (!opts.quiet && removed.length) this.onRemoved?.(removed);
     return removed;
   }
 
-  async restoreLinks(links: Link[]) {
-    const fresh = links.filter((l) => !this.findByKey(l.dedupeKey));
+  /** Puts deleted ones back; a category or tag deleted since is left off. Returns how many came back. */
+  async restoreLinks(links: Link[]): Promise<number> {
+    const cats = new Set(this.lib.categories.map((c) => c.id));
+    const tags = new Set(this.lib.tags.map((t) => t.id));
+    const fresh = links
+      .filter((l) => !this.findByKey(l.dedupeKey))
+      .map((l) => ({ ...l, categoryId: l.categoryId && cats.has(l.categoryId) ? l.categoryId : null, tagIds: l.tagIds.filter((t) => tags.has(t)) }));
     await this.storage.saveLinks(fresh);
     this.lib.links = [...this.lib.links, ...fresh];
     this.emit();
+    this.onRestored?.(links.map((l) => l.id));
+    return fresh.length;
   }
 
   // ----- manual groups and tabs -----

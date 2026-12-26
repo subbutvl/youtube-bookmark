@@ -13,6 +13,7 @@ import { RssStore } from './lib/rss-store';
 import { SongStore } from './lib/song-store';
 import { isTauri, MemoryStorage, SqliteStorage } from './lib/storage';
 import { backUpIfDue, finishRestore, setBackupStorage } from './lib/backups';
+import { setTrash, TrashStore } from './lib/trash';
 import { mediaCountry, StoreProvider, ToastProvider } from './state';
 import { applyTabStyle, applyTypography } from './lib/typography';
 import './styles.css';
@@ -45,6 +46,36 @@ async function start() {
     // Movie and TV links pasted or imported anywhere go to the Movies and TV Shows tabs, never to Links.
     linkStore.mediaSink = (urls) => void mediaStore.addLinks(urls);
     await Promise.all([store.init(), linkStore.init(), rssStore.init(), mediaStore.init(), gameStore.init(), readStore.init(), songStore.init()]);
+    // Deletes in every tab go to the Trash for 30 days; putting one back (or Undo) takes it out again.
+    const trash = new TrashStore(storage.trash);
+    await trash.init();
+    setTrash(trash);
+    const forget = (ids: string[]) => void trash.forgetItems(ids).catch(() => {});
+    store.onRemoved = (xs) => void trash.add('bookmark', xs, (b) => b.title || b.url);
+    store.onRestored = forget;
+    trash.register('bookmark', (xs) => store.restoreBookmarks(xs));
+    linkStore.onRemoved = (xs) => void trash.add('link', xs, (l) => l.title || l.url);
+    linkStore.onRestored = forget;
+    trash.register('link', (xs) => linkStore.restoreLinks(xs));
+    mediaStore.onRemoved = (xs) => void trash.add('media', xs, (m) => `${m.title}${m.year ? ` (${m.year})` : ''}`);
+    mediaStore.onRestored = forget;
+    trash.register('media', (xs) => mediaStore.restore(xs));
+    gameStore.onRemoved = (xs) => void trash.add('game', xs, (g) => g.title);
+    gameStore.onRestored = forget;
+    trash.register('game', (xs) => gameStore.restore(xs));
+    readStore.onRemoved = (xs) => void trash.add('read', xs, (r) => r.title);
+    readStore.onRestored = forget;
+    trash.register('read', (xs) => readStore.restore(xs));
+    songStore.onRemoved = (xs) => void trash.add('song', xs, (x) => `${x.title}${x.artist ? ` · ${x.artist}` : ''}`);
+    songStore.onRestored = forget;
+    trash.register('song', (xs) => songStore.restore(xs));
+    rssStore.onRemoved = (feed, items) => void trash.add('feed', [{ ...feed, savedItems: items }], (f) => f.title || f.url);
+    rssStore.onRestored = forget;
+    trash.register('feed', async (xs) => {
+      let n = 0;
+      for (const { savedItems, ...feed } of xs) if (await rssStore.restoreFeed(feed, savedItems ?? [])) n++;
+      return n;
+    });
     // New articles that match a priority word, gathered over a refresh into one notification.
     let pending: RssItem[] = [];
     let timer = 0;

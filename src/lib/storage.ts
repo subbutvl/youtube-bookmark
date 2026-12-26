@@ -5,6 +5,7 @@ import type { ReadItem, ReadLibrary } from './read-types';
 import type { Song, SongLibrary } from './song-types';
 import type { RssFeed, RssItem, RssLibrary } from './rss-types';
 import type { Bookmark, Category, Library, Tag } from './types';
+import type { TrashEntry } from './trash-types';
 
 /** Where the library is persisted. The app keeps the whole library in memory and writes through. */
 export interface Storage {
@@ -31,6 +32,8 @@ export interface Storage {
   reading: ReadStorage;
   /** Songs. */
   songs: SongStorage;
+  /** Deleted entries, kept for a while so they can be put back. */
+  trash: TrashStorage;
 }
 
 export interface SongStorage {
@@ -48,6 +51,12 @@ export interface ReadStorage {
 export interface GameStorage {
   load(): Promise<GameLibrary>;
   save(games: Game[]): Promise<void>;
+  delete(ids: string[]): Promise<void>;
+}
+
+export interface TrashStorage {
+  load(): Promise<TrashEntry[]>;
+  save(entries: TrashEntry[]): Promise<void>;
   delete(ids: string[]): Promise<void>;
 }
 
@@ -102,6 +111,7 @@ export class MemoryStorage implements Storage {
   private gameLib: GameLibrary = { games: [] };
   private readLib: ReadLibrary = { items: [] };
   private songLib: SongLibrary = { songs: [] };
+  private trashList: TrashEntry[] = [];
   private settings: Record<string, string> = {};
   readonly links: LinkStorage;
   readonly rss: RssStorage;
@@ -109,6 +119,7 @@ export class MemoryStorage implements Storage {
   readonly games: GameStorage;
   readonly reading: ReadStorage;
   readonly songs: SongStorage;
+  readonly trash: TrashStorage;
 
   constructor(private readonly persistKey?: string) {
     if (persistKey && typeof localStorage !== 'undefined') {
@@ -124,6 +135,7 @@ export class MemoryStorage implements Storage {
           this.gameLib = saved.gameLib ?? this.gameLib;
           this.readLib = saved.readLib ?? this.readLib;
           this.songLib = saved.songLib ?? this.songLib;
+          this.trashList = saved.trash ?? [];
           this.mediaLib.items = this.mediaLib.items.map((i) => ({ ...i, watchCount: i.watchCount ?? 0, lastWatchedAt: i.lastWatchedAt ?? null }));
           // Preview data from before tabs and manual groups.
           this.linkLib.links = this.linkLib.links.map((l) => ({ ...l, section: l.section ?? sectionFor(l.domain), groupName: l.groupName ?? null }));
@@ -138,12 +150,27 @@ export class MemoryStorage implements Storage {
     this.games = this.makeGameStorage();
     this.reading = this.makeReadStorage();
     this.songs = this.makeSongStorage();
+    const self = this;
+    this.trash = {
+      async load() {
+        return structuredClone(self.trashList);
+      },
+      async save(entries) {
+        self.trashList = upsert(self.trashList, entries);
+        self.persist();
+      },
+      async delete(ids) {
+        const drop = new Set(ids);
+        self.trashList = self.trashList.filter((x) => !drop.has(x.id));
+        self.persist();
+      },
+    };
   }
 
   private persist() {
     if (!this.persistKey || typeof localStorage === 'undefined') return;
     try {
-      localStorage.setItem(this.persistKey, JSON.stringify({ lib: this.lib, settings: this.settings, linkLib: this.linkLib, rssLib: this.rssLib, mediaLib: this.mediaLib, gameLib: this.gameLib, readLib: this.readLib, songLib: this.songLib }));
+      localStorage.setItem(this.persistKey, JSON.stringify({ lib: this.lib, settings: this.settings, linkLib: this.linkLib, rssLib: this.rssLib, mediaLib: this.mediaLib, gameLib: this.gameLib, readLib: this.readLib, songLib: this.songLib, trash: this.trashList }));
     } catch {
       // Storage full or blocked; the preview keeps working in memory.
     }
@@ -396,6 +423,7 @@ export class SqliteStorage implements Storage {
   readonly games: GameStorage;
   readonly reading: ReadStorage;
   readonly songs: SongStorage;
+  readonly trash: TrashStorage;
   private constructor(private readonly db: SqlDb) {
     this.links = new SqliteLinkStorage(db);
     this.rss = new SqliteRssStorage(db);
@@ -403,6 +431,7 @@ export class SqliteStorage implements Storage {
     this.games = new SqliteGameStorage(db);
     this.reading = new SqliteReadStorage(db);
     this.songs = new SqliteSongStorage(db);
+    this.trash = new SqliteTrashStorage(db);
   }
 
   static async open(): Promise<SqliteStorage> {
@@ -1040,5 +1069,28 @@ class SqliteSongStorage implements SongStorage {
     for (const batch of chunk(ids, 400)) {
       await this.db.execute(`DELETE FROM songs WHERE id IN (${batch.map((_, i) => `$${i + 1}`).join(', ')})`, batch);
     }
+  }
+}
+
+/** Deleted entries (migration 0014). */
+class SqliteTrashStorage implements TrashStorage {
+  constructor(private readonly db: SqlDb) {}
+
+  async load(): Promise<TrashEntry[]> {
+    const rows = await this.db.select<Row[]>('SELECT * FROM trash ORDER BY deleted_at DESC');
+    return rows.map((r) => ({ id: r.id, kind: r.kind, itemId: r.item_id, title: r.title, data: r.data, deletedAt: r.deleted_at }));
+  }
+
+  async save(entries: TrashEntry[]) {
+    for (const batch of chunk(entries, 100)) {
+      await this.db.execute(
+        `INSERT INTO trash (id, kind, item_id, title, data, deleted_at) VALUES ${placeholders(batch.length, 6)} ON CONFLICT(id) DO UPDATE SET data = excluded.data, title = excluded.title`,
+        batch.flatMap((e) => [e.id, e.kind, e.itemId, e.title, e.data, e.deletedAt]),
+      );
+    }
+  }
+
+  async delete(ids: string[]) {
+    for (const batch of chunk(ids, 500)) await this.db.execute(`DELETE FROM trash WHERE id IN (${batch.map((_, i) => `$${i + 1}`).join(', ')})`, batch);
   }
 }

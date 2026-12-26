@@ -144,7 +144,7 @@ export function MoviesView({ shell, kind }: { shell: Shell; kind: MediaKind }) {
     const links = movable;
     try {
       const r = await store.addLinks(links.map((l) => l.url));
-      await linkStore.deleteLinks(links.map((l) => l.id));
+      await linkStore.deleteLinks(links.map((l) => l.id), { quiet: true });
       toast({ text: `Moved ${links.length} link${links.length === 1 ? '' : 's'} out of Links: ${r.added} new title${r.added === 1 ? '' : 's'}, ${r.existed} already saved.` }, 8000);
     } catch (e) {
       toast({ text: errorText(e) });
