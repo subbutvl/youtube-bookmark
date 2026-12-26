@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { VideoPlayer, type PlayerMode } from './components/VideoPlayer';
+import { SearchAllDialog, SEARCH_ALL_EVENT } from './components/SearchAll';
 import { BooksView } from './BooksView';
 import { GamesView } from './GamesView';
 import { LinksView } from './LinksView';
@@ -24,10 +25,21 @@ export default function App() {
   const theme = useResolvedTheme(themePref);
   const [playing, setPlaying] = useState<{ id: string; mode: PlayerMode } | null>(null);
   const play = useCallback((id: string) => setPlaying({ id, mode: 'drawer' }), []);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const open = () => setSearching(true);
+    window.addEventListener(SEARCH_ALL_EVENT, open);
+    return () => window.removeEventListener(SEARCH_ALL_EVENT, open);
+  }, []);
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      if (e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearching(true);
+        return;
+      }
       // Ctrl+1…9 are the first nine tabs; Ctrl+0 is the tenth.
       const n = e.key === '0' ? 10 : Number(e.key);
       if (n >= 1 && n <= MODES.length) {
@@ -60,6 +72,7 @@ export default function App() {
       ) : (
         <LinksView key={mode} shell={shell} section={mode} />
       )}
+      {searching && <SearchAllDialog onClose={() => setSearching(false)} setMode={setMode} />}
       {played && playing && (
         <VideoPlayer
           key={played.id}

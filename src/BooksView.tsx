@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Header } from './components/Header';
+import { useFocusRequest } from './components/SearchAll';
 import { IconCheck, IconRefresh, IconSearch, IconStar } from './components/Icons';
 import { Poster } from './components/MediaDialogs';
 import { ReadAddDialog, ReadDetail, ReadEditDialog } from './components/ReadDialogs';
@@ -60,6 +61,16 @@ export function BooksView({ shell }: { shell: Shell }) {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [f, setF] = useState<Filters>(NO_FILTERS);
   const [limit, setLimit] = useState(PAGE);
+  // The search across every tab asks to show an entry, or to search for something.
+  useFocusRequest('books', (r) => {
+    const item = r.id ? store.getSnapshot().items.find((x) => x.id === r.id) : undefined;
+    const want = item?.kind ?? r.kind;
+    if (want) setKind(want);
+    setStatus('all');
+    setF(NO_FILTERS);
+    setQuery(r.id ? '' : r.query);
+    if (item) setModal({ kind: 'open', id: item.id });
+  });
   const shownQuery = useDeferredValue(query);
   const shownF = useDeferredValue(f);
   const all = lib.items;

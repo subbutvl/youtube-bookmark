@@ -14,7 +14,8 @@ const TAB_ICONS: Record<Mode, ReactNode> = {
   games: <IconGamepad size={17} />,
   songs: <IconMusic size={16} />,
 };
-import { IconBook, IconBookmark, IconFilm, IconGamepad, IconGit, IconLink, IconList, IconMoon, IconMusic, IconPlus, IconRss, IconSettings, IconSun, IconTv, IconWiki, IconYouTube } from './Icons';
+import { IconBook, IconBookmark, IconFilm, IconGamepad, IconGit, IconLink, IconList, IconMoon, IconMusic, IconPlus, IconRss, IconSearch, IconSettings, IconSun, IconTv, IconWiki, IconYouTube } from './Icons';
+import { openSearchAll } from './SearchAll';
 import { WindowControls } from './WindowControls';
 
 interface Props {
@@ -95,6 +96,7 @@ export function Header({ mode, setMode, theme, toggleTheme, onQuickAdd, onAddMan
         <button type="button" className="btn" disabled={!canAdd || mode === 'rss' || mode === 'games' || mode === 'books' || mode === 'songs'} onClick={() => { onAddMany(text.trim()); setText(''); }} title="Add several at once (Ctrl+Shift+N)" aria-label="Add many"><IconList size={15} /><span className="btn-label">Add many</span></button>
       </form>
       <div className="topbar-actions" data-tauri-drag-region>
+        <button type="button" className="icon-btn" aria-label="Search every tab" title="Search every tab (Ctrl+K)" onClick={openSearchAll}><IconSearch size={18} /></button>
         <button
           type="button"
           className="icon-btn"
