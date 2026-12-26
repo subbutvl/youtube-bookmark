@@ -39,7 +39,7 @@ function MoreLikeThis({ item, onOpen }: { item: MediaItem; onOpen: (id: string) 
     if (saved) return onOpen(saved.id);
     try {
       const r = await store.addCandidate(c);
-      toast({ text: `Added ${r.item.title}${r.item.year ? ` (${r.item.year})` : ''}.`, action: { label: 'Undo', run: () => { void store.remove([r.item.id]); onOpen(item.id); } } }, 7000);
+      toast({ text: `Added ${r.item.title}${r.item.year ? ` (${r.item.year})` : ''}.`, action: { label: 'Undo', run: () => { void store.remove([r.item.id], { quiet: true }); onOpen(item.id); } } }, 7000);
       onOpen(r.item.id);
     } catch (e) {
       toast({ text: errorText(e) });
@@ -277,7 +277,7 @@ export function MediaDetail({ item, onClose, onEdit, onRelink, onOpen }: Props) 
             type="button"
             className={`btn${confirmDelete ? ' btn-danger' : ''}`}
             onBlur={() => setConfirmDelete(false)}
-            onClick={() => (confirmDelete ? void store.remove([item.id]).then(() => { toast({ text: `Deleted ${item.title}.` }); onClose(); }) : setConfirmDelete(true))}
+            onClick={() => (confirmDelete ? void store.remove([item.id]).then((gone) => { toast({ text: `Deleted ${item.title}.`, action: { label: 'Undo', run: () => void store.restore(gone) } }, 7000); onClose(); }) : setConfirmDelete(true))}
           >
             <IconTrash size={14} />{confirmDelete ? 'Click again to delete' : 'Delete'}
           </button>

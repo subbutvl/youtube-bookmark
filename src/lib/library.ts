@@ -31,6 +31,10 @@ const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensi
 export class LibraryStore {
   private lib: Library = { bookmarks: [], categories: [], tags: [] };
   private listeners = new Set<() => void>();
+  /** Called with what a delete removed (for the Trash). */
+  onRemoved?: (removed: Bookmark[]) => void | Promise<void>;
+  /** Called with the ids a restore brought back. */
+  onRestored?: (ids: string[]) => void;
   private apiKey = '';
   private fetching = new Set<string>();
 
@@ -290,20 +294,29 @@ export class LibraryStore {
   }
 
   /** Deletes and returns the removed bookmarks so the UI can offer Undo. */
-  async deleteBookmarks(ids: string[]): Promise<Bookmark[]> {
+  async deleteBookmarks(ids: string[], opts: { quiet?: boolean } = {}): Promise<Bookmark[]> {
     const set = new Set(ids);
     const removed = this.lib.bookmarks.filter((b) => set.has(b.id));
+    // Saved to the Trash first, so a failed save never loses the item.
+    if (!opts.quiet && removed.length) await this.onRemoved?.(removed);
     await this.storage.deleteBookmarks(ids);
     this.lib.bookmarks = this.lib.bookmarks.filter((b) => !set.has(b.id));
     this.emit();
     return removed;
   }
 
-  async restoreBookmarks(bookmarks: Bookmark[]) {
-    const fresh = bookmarks.filter((b) => !this.findByKey(b.dedupeKey));
+  /** Puts deleted ones back; a category or tag deleted since is left off. Returns how many came back. */
+  async restoreBookmarks(bookmarks: Bookmark[]): Promise<number> {
+    const cats = new Set(this.lib.categories.map((c) => c.id));
+    const tags = new Set(this.lib.tags.map((t) => t.id));
+    const fresh = bookmarks
+      .filter((b) => !this.findByKey(b.dedupeKey))
+      .map((b) => ({ ...b, categoryId: b.categoryId && cats.has(b.categoryId) ? b.categoryId : null, tagIds: b.tagIds.filter((t) => tags.has(t)) }));
     await this.storage.saveBookmarks(fresh);
     this.lib.bookmarks = [...this.lib.bookmarks, ...fresh];
     this.emit();
+    this.onRestored?.(bookmarks.map((b) => b.id));
+    return fresh.length;
   }
 
   // ----- metadata -----

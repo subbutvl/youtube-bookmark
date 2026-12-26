@@ -5,6 +5,7 @@ import {
 } from '../lib/backups';
 import { isTauri } from '../lib/storage';
 import { errorText } from '../state';
+import { TrashPanel } from './TrashPanel';
 
 function when(ms: number): string {
   const d = new Date(ms);
@@ -32,8 +33,9 @@ export function BackupSection() {
   if (!isTauri()) {
     return (
       <div className="field">
-        <span>Backup and restore</span>
+        <span>Backup, restore and trash</span>
         <span className="hint">Backups of the whole library work in the desktop app.</span>
+        <TrashPanel />
       </div>
     );
   }
@@ -100,7 +102,7 @@ export function BackupSection() {
 
   return (
     <div className="field backup-section">
-      <span>Backup and restore</span>
+      <span>Backup, restore and trash</span>
       <span className="hint">
         One file with everything: every tab, notes, highlights, filters and settings, including your YouTube key.
       </span>
@@ -160,6 +162,7 @@ export function BackupSection() {
       )}
       {note && <div className="hint" role="status">{note}</div>}
       {error && <div className="error" role="alert">{error}</div>}
+      <TrashPanel />
     </div>
   );
 }
