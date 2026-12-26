@@ -1,5 +1,6 @@
 import { discoverFeeds, guessFeedUrls, looksLikeFeed, parseFeed, parseOpml, toOpml, type ParsedFeed } from './feed';
 import { TEXT_LIMIT } from './feed';
+import { knownFeedFor } from './rss-filters';
 import { isKept, ITEMS_PER_FEED, type RssFeed, type RssItem, type RssLibrary } from './rss-types';
 import type { RssStorage } from './storage';
 
@@ -34,6 +35,8 @@ export class RssStore {
   private listeners = new Set<() => void>();
   /** Feeds being refreshed right now. */
   refreshing = new Set<string>();
+  /** Called with the articles a refresh brought in (not those of a newly followed feed). */
+  onNewItems?: (items: RssItem[], feed: RssFeed) => void;
 
   constructor(private readonly storage: RssStorage, private readonly fetchText: TextFetcher) {}
 
@@ -62,7 +65,8 @@ export class RssStore {
 
   /** Finds the feed behind a feed or site address and follows it. Returns the feed (an existing one if already followed). */
   async follow(input: string, folder = ''): Promise<{ feed: RssFeed; existed: boolean }> {
-    const url = normalizeInput(input);
+    // Subreddits and YouTube channels or playlists have feeds at known addresses.
+    const url = knownFeedFor(input) ?? normalizeInput(input);
     const known = this.lib.feeds.find((f) => sameUrl(f.url, url) || (f.siteUrl && sameUrl(f.siteUrl, url)));
     if (known) return { feed: known, existed: true };
     const { feedUrl, finalUrl, parsed } = await this.locate(url);
@@ -108,12 +112,12 @@ export class RssStore {
   }
 
   /** Adds new articles and updates changed ones, keeping read and starred marks. Returns how many were new. */
-  private async merge(feed: RssFeed, parsed: ParsedFeed): Promise<number> {
+  private async merge(feed: RssFeed, parsed: ParsedFeed): Promise<RssItem[]> {
     const mine = this.lib.items.filter((i) => i.feedId === feed.id);
     const byGuid = new Map(mine.map((i) => [i.guid, i]));
     const changed: RssItem[] = [];
     const texts: { id: string; text: string }[] = [];
-    let added = 0;
+    const added: RssItem[] = [];
     const at = now();
     for (const { text, ...p } of parsed.items) {
       if (!p.guid || (!p.url && !p.title)) continue;
@@ -131,7 +135,7 @@ export class RssStore {
       byGuid.set(p.guid, item);
       changed.push(item);
       if (text) texts.push({ id: item.id, text });
-      added++;
+      added.push(item);
     }
     if (changed.length) await this.storage.saveItems(changed);
     if (texts.length) await this.storage.saveTexts(texts);
@@ -155,7 +159,9 @@ export class RssStore {
     try {
       const res = await this.fetchText(feed.url);
       const parsed = parseFeed(res.body, res.finalUrl || feed.url);
-      added = await this.merge(feed, parsed);
+      const fresh = await this.merge(feed, parsed);
+      added = fresh.length;
+      if (fresh.length) this.onNewItems?.(fresh, feed);
       next = { ...feed, siteUrl: feed.siteUrl || parsed.siteUrl, description: feed.description || parsed.description, lastFetchedAt: now(), lastError: null };
     } catch (e) {
       next = { ...feed, lastFetchedAt: now(), lastError: e instanceof Error ? e.message : String(e) };
