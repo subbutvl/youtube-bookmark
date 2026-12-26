@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { isTauri } from '../lib/storage';
 import { errorText, MINIMIZE_TO_TRAY_PREF, useLibrary, usePref, useStore, type Density, type ThemePref } from '../state';
+import { applyTypography, FONT_FAMILIES, FONT_FAMILY_PREF, FONT_SIZE_PREF, type FontFamily, type FontSize } from '../lib/typography';
 import { Dialog } from './Dialog';
 import { IconDownload, IconUpload } from './Icons';
 
@@ -25,6 +26,16 @@ export function SettingsDialog({ onClose, theme, setTheme, density, setDensity, 
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [toTray, setToTray] = usePref<'on' | 'off'>(MINIMIZE_TO_TRAY_PREF, 'on');
+  const [fontSize, setFontSize] = usePref<FontSize>(FONT_SIZE_PREF, 'medium');
+  const [fontFamily, setFontFamily] = usePref<FontFamily>(FONT_FAMILY_PREF, 'inter');
+  const pickSize = (z: FontSize) => {
+    setFontSize(z);
+    applyTypography(z, fontFamily);
+  };
+  const pickFamily = (f: FontFamily) => {
+    setFontFamily(f);
+    applyTypography(fontSize, f);
+  };
 
   const save = async () => {
     setBusy(true);
@@ -62,6 +73,25 @@ export function SettingsDialog({ onClose, theme, setTheme, density, setDensity, 
           <div className="seg" role="group" aria-label="Theme">
             {(['light', 'dark', 'system'] as ThemePref[]).map((t) => (
               <button type="button" key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
+            ))}
+          </div>
+        </div>
+        <div className="field">
+          <span>Text size</span>
+          <div className="seg" role="group" aria-label="Text size">
+            {(['small', 'medium', 'large'] as FontSize[]).map((z) => (
+              <button type="button" key={z} aria-pressed={fontSize === z} onClick={() => pickSize(z)}>{z[0].toUpperCase() + z.slice(1)}</button>
+            ))}
+          </div>
+        </div>
+        <div className="field">
+          <span>Font</span>
+          <div className="font-grid" role="radiogroup" aria-label="Font">
+            {FONT_FAMILIES.map((f) => (
+              <button type="button" key={f.id} role="radio" aria-checked={fontFamily === f.id} className="font-opt" style={{ fontFamily: f.stack }} onClick={() => pickFamily(f.id)}>
+                <b>{f.label}</b>
+                <span className="hint">{f.hint}</span>
+              </button>
             ))}
           </div>
         </div>
