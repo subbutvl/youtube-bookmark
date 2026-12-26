@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isSongPage, parseVideoResults, pickSongVideo, songGenresFrom, songLinks, spotifyTrackUrl } from './song-sources';
 import { SongStore, topSongs } from './song-store';
+import { TOP_SONGS_TEXT } from './songs-top';
 import { artistsOf, blankSong, decadeOf, LANGUAGES, sameSong, SONG_GENRES, songCover, splitVideoTitle } from './song-types';
 import { MemoryStorage } from './storage';
 
@@ -8,10 +9,26 @@ describe('starter list', () => {
   const list = topSongs();
   const by = (lang: string) => list.filter((s) => s.language === lang).length;
 
-  it('has about 250 English, 150 Tamil and 100 Hindi songs', () => {
-    expect(by('en') + by('es') + by('ko') + by('instr')).toBeGreaterThanOrEqual(235);
-    expect(by('ta')).toBe(150);
-    expect(by('hi')).toBe(100);
+  const section = (name: string) => {
+    const lines = TOP_SONGS_TEXT.split('\n');
+    const from = lines.findIndex((l) => l.startsWith(`# ${name}`));
+    const to = lines.findIndex((l, i) => i > from && l.startsWith('#'));
+    return lines.slice(from + 1, to < 0 ? undefined : to).filter((l) => l.includes('|'));
+  };
+
+  it('has each section at the size Subbu asked for', () => {
+    expect(section('English').length).toBeGreaterThanOrEqual(235);
+    expect(section('Tamil')).toHaveLength(150);
+    expect(section('Hindi')).toHaveLength(100);
+    for (const name of ['Malayalam', 'Telugu', 'Spanish', 'Korean']) expect(section(name), name).toHaveLength(50);
+    expect(section('Independent')).toHaveLength(150);
+    expect(by('ml')).toBeGreaterThanOrEqual(50);
+    expect(by('te')).toBe(50);
+  });
+
+  it('marks every independent song as indie and none as a film song', () => {
+    for (const l of section('Independent')) expect(l.split('|')[4], l).toMatch(/\bindie\b/);
+    for (const l of section('Independent')) expect(l.split('|')[4], l).not.toMatch(/\bfilm\b/);
   });
 
   it('has a name, artist, year, language and genre for every song, and no duplicates', () => {
@@ -28,8 +45,11 @@ describe('starter list', () => {
     }
   });
 
-  it('gives Tamil and Hindi film songs their film and composer', () => {
-    for (const s of list.filter((x) => x.language === 'ta' || x.language === 'hi')) expect(s.composer, s.title).toBeTruthy();
+  it('gives film songs their film and composer', () => {
+    for (const s of list.filter((x) => x.genres.includes('film'))) {
+      expect(s.composer, s.title).toBeTruthy();
+      expect(s.album, s.title).toBeTruthy();
+    }
     expect(list.find((s) => s.title === 'Chinna Chinna Aasai')).toMatchObject({ album: 'Roja', composer: 'A. R. Rahman', year: 1992 });
   });
 });
@@ -117,6 +137,18 @@ describe('SongStore', () => {
       expect(s.videoId).toBe('vvvvvvvvvvv');
       expect(s.metadataStatus).toBe('ok');
     }
+  });
+
+  it('adds only the new songs for someone who added the first 490 already', async () => {
+    const store = new SongStore(new MemoryStorage().songs, null);
+    await store.init();
+    const all = topSongs();
+    const earlier = all.slice(0, 490).map((s, i) => ({ ...s, status: i === 0 ? ('loved' as const) : s.status }));
+    for (const s of earlier) await store.addManual(s);
+    const r = await store.addTop();
+    expect(r).toEqual({ added: all.length - 490, skipped: 490 });
+    expect(store.getSnapshot().songs).toHaveLength(all.length);
+    expect(store.getSnapshot().songs.find((s) => s.title === 'Bohemian Rhapsody')?.status).toBe('loved');
   });
 
   it('turns a pasted YouTube link into a filled-in draft', async () => {

@@ -11,6 +11,7 @@ import {
   artistsOf, blankSong, decadeOf, LANGUAGES, languageLabel, LISTEN_LABELS, SONG_GENRES, songCover,
   type ListenStatus, type Song, type SongGenre,
 } from './lib/song-types';
+import { topSongs } from './lib/song-store';
 import { isTauri } from './lib/storage';
 import { fold } from './lib/view';
 import { errorText, usePref, useSongs, useSongStore, useToast, type Density, type Shell } from './state';
@@ -30,6 +31,7 @@ const SORTS: Record<SortKey, string> = {
 type StatusFilter = ListenStatus | 'all';
 const STATUS_FILTERS: StatusFilter[] = ['all', 'loved', 'later'];
 const PAGE = 120;
+const topCount = topSongs().length;
 /** Artists listed in the sidebar (the ones with the most songs). */
 const ARTISTS_SHOWN = 30;
 
@@ -208,7 +210,7 @@ export function SongsView({ shell }: { shell: Shell }) {
           {facetNav('Singer or band', 'artist', facets.artists, (k) => k)}
           {facetNav('Composer', 'composer', facets.composers, (k) => k)}
           <div className="nav-group media-tools">
-            <button type="button" className="btn" onClick={() => void addTop()}><IconStar size={14} />Add the starter list</button>
+            <button type="button" className="btn" onClick={() => void addTop()} title={`Adds the ${topCount} starter songs; songs you already have are skipped`}><IconStar size={14} />Add the starter list</button>
             <button type="button" className="btn" onClick={() => setModal({ kind: 'edit', song: blankSong(), isNew: true })}>Add a song by hand</button>
           </div>
         </nav>
@@ -248,7 +250,7 @@ export function SongsView({ shell }: { shell: Shell }) {
           {!songs.length ? (
             <div className="empty">
               <h2>Your songs</h2>
-              <span>Start with 500 well-known songs in English, Tamil and Hindi, each with its video, Spotify and other music links. Or add any song by name, or by pasting a YouTube or Spotify link.</span>
+              <span>Start with {topCount} well-known songs in English, Tamil, Hindi, Malayalam, Telugu, Spanish and Korean, plus independent songs from around the world, each with its video and music links. Or add any song by name, or by pasting a YouTube or Spotify link.</span>
               <div className="chips">
                 <button type="button" className="btn btn-primary" onClick={() => void addTop()}><IconStar size={14} />Add the starter list</button>
                 <button type="button" className="btn" onClick={() => (store.canFetch ? setModal({ kind: 'add', text: '' }) : setModal({ kind: 'edit', song: blankSong(), isNew: true }))}>Add a song</button>
