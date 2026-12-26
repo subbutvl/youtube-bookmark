@@ -654,7 +654,7 @@ class SqliteLinkStorage implements LinkStorage {
   }
 }
 
-const FEED_COLUMNS = ['id', 'url', 'title', 'site_url', 'description', 'folder', 'last_fetched_at', 'last_error', 'created_at'] as const;
+const FEED_COLUMNS = ['id', 'url', 'title', 'site_url', 'description', 'folder', 'last_fetched_at', 'last_error', 'created_at', 'unfollowed_at', 'failing_since'] as const;
 const ITEM_COLUMNS = ['id', 'feed_id', 'guid', 'title', 'url', 'summary', 'author', 'published_at', 'image_url', 'read', 'starred', 'fetched_at', 'later', 'boards', 'note', 'highlights'] as const;
 
 /** The RSS tab's tables (migration 0005). */
@@ -676,6 +676,8 @@ class SqliteRssStorage implements RssStorage {
         folder: r.folder,
         lastFetchedAt: r.last_fetched_at,
         lastError: r.last_error,
+        failingSince: r.failing_since ?? null,
+        unfollowedAt: r.unfollowed_at ?? null,
         createdAt: r.created_at,
       })),
       items: items.map((r) => ({
@@ -704,7 +706,7 @@ class SqliteRssStorage implements RssStorage {
     for (const batch of chunk(feeds, 80)) {
       await this.db.execute(
         `INSERT INTO rss_feeds (${FEED_COLUMNS.join(', ')}) VALUES ${placeholders(batch.length, FEED_COLUMNS.length)} ON CONFLICT(id) DO UPDATE SET ${updates}`,
-        batch.flatMap((f) => [f.id, f.url, f.title, f.siteUrl, f.description, f.folder, f.lastFetchedAt, f.lastError, f.createdAt]),
+        batch.flatMap((f) => [f.id, f.url, f.title, f.siteUrl, f.description, f.folder, f.lastFetchedAt, f.lastError, f.createdAt, f.unfollowedAt ?? null, f.failingSince ?? null]),
       );
     }
   }

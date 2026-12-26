@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { discoverFeeds, looksLikeFeed, parseFeed, parseOpml, toOpml } from './feed';
 import { RssStore, type TextFetcher } from './rss-store';
+import { exportRssBackup, mergeFilters, parseRssBackup, savedToHtml, savedToMarkdown } from './rss-export';
+import { feedHealth } from './rss-health';
 import { MemoryStorage } from './storage';
 
 const RSS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -132,8 +134,100 @@ describe('RssStore', () => {
     expect(again.getSnapshot().items.find((i) => i.id === kept.id)!.boards).toEqual(['Reading']);
     await again.markAllRead();
     expect(again.unreadCount()).toBe(0);
-    await again.unfollow(feed.id);
+    // Unfollowing keeps the saved article (and the feed, out of the list); the rest go.
+    // The starred one and the one saved for later.
+    expect(await again.unfollow(feed.id)).toBe(2);
+    expect(again.getSnapshot().items.map((i) => i.id).sort()).toEqual([kept.id, second.id].sort());
+    expect(again.getSnapshot().feeds[0].unfollowedAt).toBeTruthy();
+    expect(again.isFollowing(feed.url)).toBe(false);
+    expect(await again.refresh(feed.id)).toBe(0);
+    // Following it again reads it.
+    const back = await again.follow('https://example.com/feed');
+    expect(back).toMatchObject({ existed: false, feed: { id: feed.id, unfollowedAt: null } });
+    expect(again.getSnapshot().items).toHaveLength(2);
+    // A feed with nothing saved goes entirely.
+    await again.setStarred(kept.id, false);
+    await again.renameBoard('Reading', '');
+    await again.setNote(kept.id, '');
+    await again.setLater(second.id, false);
+    expect(await again.unfollow(feed.id)).toBe(0);
     expect(again.getSnapshot()).toEqual({ feeds: [], items: [] });
+  });
+
+  it('marks only older articles read', async () => {
+    const storage = new MemoryStorage();
+    const store = new RssStore(storage.rss, fetcher);
+    await store.init();
+    await store.follow('https://example.com/feed');
+    const items = store.getSnapshot().items;
+    // id-1 is dated 26 Oct 2026; the other has no date, so it counts from when it came in (now).
+    const n = await store.markReadBefore(items.map((i) => i.id), Date.parse('2026-11-01T00:00:00Z'));
+    expect(n).toBe(1);
+    expect(store.getSnapshot().items.find((i) => i.guid === 'id-1')!.read).toBe(true);
+    expect(store.unreadCount()).toBe(1);
+  });
+
+  it('backs up feeds and saved articles and restores them into another library', async () => {
+    const a = new RssStore(new MemoryStorage().rss, fetcher);
+    await a.init();
+    const { feed } = await a.follow('https://example.com/feed', 'News');
+    const first = a.getSnapshot().items.find((i) => i.guid === 'id-1')!;
+    await a.setStarred(first.id, true);
+    await a.setNote(first.id, 'Mine');
+    await a.addHighlight(first.id, 'Hello');
+    const text = exportRssBackup(a.getSnapshot(), { filters: { rules: [{ id: 'r', kind: 'mute', text: 'ads', feedId: feed.id }], hideDuplicates: true, notify: false }, boards: ['Later'] });
+    const parsed = parseRssBackup(text);
+    expect(parsed.feeds).toHaveLength(1);
+    expect(parsed.items).toHaveLength(1);
+
+    const b = new RssStore(new MemoryStorage().rss, fetcher);
+    await b.init();
+    const r = await b.importBackup(text);
+    expect(r).toMatchObject({ articles: 1, merged: 0 });
+    expect(r.feeds[0]).toMatchObject({ url: 'https://example.com/feed', folder: 'News' });
+    expect(b.getSnapshot().items[0]).toMatchObject({ starred: true, note: 'Mine', highlights: ['Hello'] });
+    const rules = mergeFilters({ rules: [], hideDuplicates: true, notify: false }, parsed.prefs.filters, r.feedIdFor).rules;
+    expect(rules).toMatchObject([{ kind: 'mute', text: 'ads', feedId: r.feeds[0].id }]);
+    // Restoring again changes nothing; reading the feed doesn't make a second copy.
+    await b.refresh(r.feeds[0].id);
+    expect(b.getSnapshot().items).toHaveLength(2);
+    expect(await b.importBackup(text)).toMatchObject({ articles: 0, merged: 0, feeds: [] });
+    expect(() => parseRssBackup('{"bookmarks": []}')).toThrow(/isn’t an RSS backup/);
+  });
+
+  it('exports saved articles as Markdown and HTML', () => {
+    const feeds = [{ id: 'f', url: 'https://x.test/feed', title: 'X', siteUrl: '', description: '', folder: '', lastFetchedAt: null, lastError: null, createdAt: '' }];
+    const item = { id: 'i', feedId: 'f', guid: 'g', title: 'A [b] <c>', url: 'https://x.test/a', summary: '', author: '', publishedAt: '2026-12-01T00:00:00Z', imageUrl: '', read: true, starred: true, later: false, boards: ['AI'], note: 'Think', highlights: ['Quote <here>'], fetchedAt: '' };
+    const md = savedToMarkdown([item], feeds, 'Starred');
+    expect(md).toContain('## [A \\[b\\] <c>](<https://x.test/a>)');
+    expect(md).toContain('Starred · Board: AI');
+    expect(md).toContain('> Quote <here>');
+    const html = savedToHtml([{ ...item, url: 'javascript:alert(1)' }], feeds, 'Starred');
+    expect(html).toContain('A [b] &lt;c&gt;');
+    expect(html).not.toContain('javascript:');
+    expect(html).toContain('<blockquote>Quote &lt;here&gt;</blockquote>');
+  });
+
+  it('tells failing and quiet feeds apart', () => {
+    const now = Date.parse('2026-12-26T00:00:00Z');
+    const base = { url: '', title: '', siteUrl: '', description: '', folder: '', createdAt: '2026-01-01T00:00:00Z' };
+    const lib = {
+      feeds: [
+        { ...base, id: 'ok', lastFetchedAt: '2026-12-25T00:00:00Z', lastError: null },
+        { ...base, id: 'quiet', lastFetchedAt: '2026-12-25T00:00:00Z', lastError: null },
+        { ...base, id: 'broken', lastFetchedAt: '2026-12-25T00:00:00Z', lastError: '404', failingSince: '2026-12-20T00:00:00Z' },
+        { ...base, id: 'dead', lastFetchedAt: '2026-12-25T00:00:00Z', lastError: '404', failingSince: '2026-11-01T00:00:00Z' },
+        { ...base, id: 'off', lastFetchedAt: null, lastError: null, unfollowedAt: '2026-12-01T00:00:00Z' },
+      ],
+      items: [
+        { id: '1', feedId: 'ok', guid: '1', title: '', url: '', summary: '', author: '', publishedAt: '2026-12-20T00:00:00Z', imageUrl: '', read: false, starred: false, later: false, boards: [], note: '', highlights: [], fetchedAt: '2026-12-20T00:00:00Z' },
+        { id: '2', feedId: 'quiet', guid: '2', title: '', url: '', summary: '', author: '', publishedAt: '2026-06-01T00:00:00Z', imageUrl: '', read: false, starred: true, later: false, boards: [], note: '', highlights: [], fetchedAt: '2026-06-01T00:00:00Z' },
+      ],
+    };
+    const h = Object.fromEntries(feedHealth(lib, now).map((x) => [x.feed.id, x]));
+    expect(Object.fromEntries(Object.entries(h).map(([k, v]) => [k, v.status]))).toEqual({ ok: 'ok', quiet: 'quiet', broken: 'broken', dead: 'dead', off: 'unfollowed' });
+    expect(h.ok.lastMonth).toBe(1);
+    expect(h.quiet.saved).toBe(1);
   });
 
   it('files feeds under categories and renames them', async () => {
@@ -155,6 +249,11 @@ describe('RssStore', () => {
     delete pages['https://example.com/feed'];
     await store.refreshAll();
     expect(store.getSnapshot().feeds[0]).toMatchObject({ id: feed.id, lastError: '404' });
+    const since = store.getSnapshot().feeds[0].failingSince;
+    expect(since).toBeTruthy();
+    // It stays the first failure's time until a refresh works.
+    await store.refreshAll();
+    expect(store.getSnapshot().feeds[0].failingSince).toBe(since);
     pages['https://example.com/feed'] = RSS;
   });
 });

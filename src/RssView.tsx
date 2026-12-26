@@ -5,6 +5,10 @@ import { ReaderView } from './components/ReaderView';
 import { BoardMenu } from './components/BoardMenu';
 import { NotesPanel } from './components/NotesPanel';
 import { FiltersDialog } from './components/FiltersDialog';
+import { ActionMenu } from './components/ActionMenu';
+import { FeedHealthDialog } from './components/FeedHealthDialog';
+import { exportRssBackup, mergeFilters, savedItems, savedToHtml, savedToMarkdown } from './lib/rss-export';
+import { feedHealth, needsLook } from './lib/rss-health';
 import { duplicateIds, isMuted, priorityRule, readFilters, type RssFilterPrefs } from './lib/rss-filters';
 import { FeedCatalogDialog } from './components/FeedCatalogDialog';
 import { SettingsDialog } from './components/SettingsDialog';
@@ -14,7 +18,7 @@ import { WebDrawer } from './components/WebDrawer';
 import { STARTER_CATEGORIES } from './lib/feed-catalog';
 import { SECTION_LABELS } from './lib/link-types';
 import { openExternal, pickTextFile, saveTextFile } from './lib/platform';
-import type { RssFeed, RssItem } from './lib/rss-types';
+import { isFollowed, type RssFeed, type RssItem } from './lib/rss-types';
 import { isTauri } from './lib/storage';
 import { fold } from './lib/view';
 import { errorText, useLinkStore, usePref, useRss, useRssStore, useToast, type Density, type Shell } from './state';
@@ -128,6 +132,7 @@ export function RssView({ shell }: { shell: Shell }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmUnfollow, setConfirmUnfollow] = useState(false);
   const [catalog, setCatalog] = useState(false);
+  const [health, setHealth] = useState(false);
   const [settings, setSettings] = useState(false);
   const [density, setDensity] = usePref<Density>('density', 'comfortable');
   const [catPref, setCatPref] = usePref<string>('rss-categories', JSON.stringify(STARTER_CATEGORIES));
@@ -161,16 +166,20 @@ export function RssView({ shell }: { shell: Shell }) {
     setRenaming(null);
   }, [scope, show]);
 
+  // Every feed, for article labels; unfollowed ones are kept only for their saved articles.
   const feedById = useMemo(() => new Map(lib.feeds.map((f) => [f.id, f])), [lib.feeds]);
+  const followedFeeds = useMemo(() => lib.feeds.filter(isFollowed), [lib.feeds]);
+  const isOff = useCallback((i: RssItem) => !!feedById.get(i.feedId)?.unfollowedAt, [feedById]);
   const unreadBy = useMemo(() => {
     const m = new Map<string, number>();
-    for (const i of lib.items) if (!i.read) m.set(i.feedId, (m.get(i.feedId) ?? 0) + 1);
+    for (const i of lib.items) if (!i.read && !isOff(i)) m.set(i.feedId, (m.get(i.feedId) ?? 0) + 1);
     return m;
-  }, [lib.items]);
+  }, [lib.items, isOff]);
+  const problems = useMemo(() => feedHealth(lib).filter(needsLook).length, [lib]);
   const totalUnread = [...unreadBy.values()].reduce((a, b) => a + b, 0);
   const starred = lib.items.filter((i) => i.starred).length;
   const laterCount = lib.items.filter((i) => i.later).length;
-  const todayUnread = useMemo(() => lib.items.filter((i) => !i.read && isRecent(i, now)).length, [lib.items, now]);
+  const todayUnread = useMemo(() => lib.items.filter((i) => !i.read && !isOff(i) && isRecent(i, now)).length, [lib.items, now, isOff]);
   const notesCount = lib.items.filter(hasNotes).length;
   const hasPriority = filters.rules.some((r) => r.kind === 'priority');
   // Each article's priority word, and whether a mute word hides it.
@@ -187,13 +196,14 @@ export function RssView({ shell }: { shell: Shell }) {
     }
     return { prio, muted };
   }, [lib.items, filters.rules]);
-  const priorityUnread = useMemo(() => lib.items.filter((i) => !i.read && marks.prio.has(i.id)).length, [lib.items, marks]);
+  const priorityUnread = useMemo(() => lib.items.filter((i) => !i.read && !isOff(i) && marks.prio.has(i.id)).length, [lib.items, marks, isOff]);
   const category = scope.startsWith('cat:') ? scope.slice(4) : null;
   const board = scope.startsWith('board:') ? scope.slice(6) : null;
-  const feed = !BUILT_IN.has(scope) && category === null && board === null ? feedById.get(scope) : undefined;
+  const scopeFeed = !BUILT_IN.has(scope) && category === null && board === null ? feedById.get(scope) : undefined;
+  const feed = scopeFeed && isFollowed(scopeFeed) ? scopeFeed : undefined;
   useEffect(() => {
-    if (!BUILT_IN.has(scope) && category === null && board === null && !feedById.has(scope)) setScope('all');
-  }, [scope, category, board, feedById]);
+    if (!BUILT_IN.has(scope) && category === null && board === null && !feed) setScope('all');
+  }, [scope, category, board, feed]);
 
   const boards = useMemo(() => {
     const names = new Set([...readList(boardPref), ...lib.items.flatMap((i) => i.boards ?? [])]);
@@ -225,9 +235,9 @@ export function RssView({ shell }: { shell: Shell }) {
   }, [deferredQuery, store]);
 
   const categories = useMemo(() => {
-    const names = new Set([...readList(catPref), ...lib.feeds.map((f) => f.folder).filter(Boolean)]);
+    const names = new Set([...readList(catPref), ...followedFeeds.map((f) => f.folder).filter(Boolean)]);
     return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-  }, [catPref, lib.feeds]);
+  }, [catPref, followedFeeds]);
   const addCategory = (name: string) => {
     if (!categories.some((c) => c.toLowerCase() === name.toLowerCase())) setCatPref(JSON.stringify([...readList(catPref), name]));
   };
@@ -246,32 +256,35 @@ export function RssView({ shell }: { shell: Shell }) {
 
   const folders = useMemo(() => {
     const m = new Map<string, RssFeed[]>();
-    for (const f of [...lib.feeds].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))) {
+    for (const f of [...followedFeeds].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))) {
       m.set(f.folder, [...(m.get(f.folder) ?? []), f]);
     }
     return [...m.entries()].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
-  }, [lib.feeds]);
+  }, [followedFeeds]);
+
+  /** Whether an article belongs to the list being looked at, before the Unread, search and mute filters. */
+  const inScope = useCallback(
+    (i: RssItem) => {
+      // Articles of unfollowed feeds show only in the lists the reader made.
+      if (!isSaved(scope) && isOff(i)) return false;
+      if (scope === 'priority') return marks.prio.has(i.id);
+      if (scope === 'starred') return i.starred;
+      if (scope === 'later') return !!i.later;
+      if (scope === 'today') return isRecent(i, now);
+      if (scope === 'notes') return hasNotes(i);
+      if (board !== null) return !!i.boards?.includes(board);
+      if (category !== null) return (feedById.get(i.feedId)?.folder ?? '') === category;
+      return scope === 'all' || i.feedId === scope;
+    },
+    [scope, board, category, feedById, marks, now, isOff],
+  );
 
   const { items, mutedCount } = useMemo(() => {
     const words = fold(deferredQuery).split(/\s+/).filter(Boolean);
     let mutedCount = 0;
     const list = lib.items
       .filter((i) => {
-        if (scope === 'priority') {
-          if (!marks.prio.has(i.id)) return false;
-        } else if (scope === 'starred') {
-          if (!i.starred) return false;
-        } else if (scope === 'later') {
-          if (!i.later) return false;
-        } else if (scope === 'today') {
-          if (!isRecent(i, now)) return false;
-        } else if (scope === 'notes') {
-          if (!hasNotes(i)) return false;
-        } else if (board !== null) {
-          if (!i.boards?.includes(board)) return false;
-        } else if (category !== null) {
-          if ((feedById.get(i.feedId)?.folder ?? '') !== category) return false;
-        } else if (scope !== 'all' && i.feedId !== scope) return false;
+        if (!inScope(i)) return false;
         if (show === 'unread' && !isSaved(scope) && i.read && !keep.has(i.id)) return false;
         if (words.length && !fullText.has(i.id)) {
           const hay = fold(`${i.title} ${i.summary} ${i.author} ${feedById.get(i.feedId)?.title ?? ''} ${i.note ?? ''} ${(i.highlights ?? []).join(' ')}`);
@@ -289,7 +302,20 @@ export function RssView({ shell }: { shell: Shell }) {
     // The oldest copy of a story is the one kept, so its read mark holds when others arrive.
     const dupes = duplicateIds([...list].reverse());
     return { items: list.filter((i) => !dupes.has(i.id)), mutedCount };
-  }, [lib.items, scope, category, board, show, keep, deferredQuery, feedById, now, fullText, marks, showMuted, filters.hideDuplicates]);
+  }, [lib.items, inScope, scope, show, keep, deferredQuery, feedById, fullText, marks, showMuted, filters.hideDuplicates]);
+
+  // Mark as read: everything in this list, or only what is older than a day or a week.
+  const scopeUnread = useMemo(() => lib.items.filter((i) => !i.read && inScope(i)), [lib.items, inScope]);
+  const markRead = async (olderThanDays: number) => {
+    const ids = scopeUnread.map((i) => i.id);
+    const n = await store.markReadBefore(ids, olderThanDays ? Date.now() - olderThanDays * DAY : Infinity);
+    setKeep(new Set());
+    toast({ text: n ? `Marked ${n.toLocaleString()} article${n === 1 ? '' : 's'} read.` : 'Nothing to mark read.' });
+  };
+  const olderCount = (days: number) => {
+    const cut = Date.now() - days * DAY;
+    return scopeUnread.filter((i) => Date.parse(i.publishedAt ?? i.fetchedAt) < cut).length;
+  };
 
   const opened = openId ? lib.items.find((i) => i.id === openId) : undefined;
 
@@ -388,19 +414,72 @@ export function RssView({ shell }: { shell: Shell }) {
   };
 
   const exportOpml = async () => {
-    if (!lib.feeds.length) return toast({ text: 'No feeds to export yet.' });
+    if (!followedFeeds.length) return toast({ text: 'No feeds to export yet.' });
     try {
-      if (await saveTextFile('tubemarks-feeds.opml', store.exportOpml(), 'opml')) toast({ text: `Exported ${lib.feeds.length} feeds.` });
+      if (await saveTextFile('tubemarks-feeds.opml', store.exportOpml(), 'opml')) toast({ text: `Exported ${followedFeeds.length} feeds.` });
     } catch (e) {
       toast({ text: errorText(e) });
     }
+  };
+
+  const stamp = () => new Date().toISOString().slice(0, 10);
+  const fileSlug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'articles';
+
+  /** Saved articles (this list's, or every saved one) as a Markdown file or a web page. */
+  const exportSaved = async (as: 'md' | 'html', list: RssItem[], title: string) => {
+    if (!list.length) return toast({ text: 'No saved articles to export yet.' });
+    try {
+      const text = as === 'md' ? savedToMarkdown(list, lib.feeds, title) : savedToHtml(list, lib.feeds, title);
+      if (await saveTextFile(`${fileSlug(title)}-${stamp()}.${as}`, text, as)) toast({ text: `Exported ${list.length.toLocaleString()} article${list.length === 1 ? '' : 's'}.` });
+    } catch (e) {
+      toast({ text: errorText(e) });
+    }
+  };
+
+  /** Feeds with their categories, saved articles with notes and highlights, and the tab's filters and boards. */
+  const exportBackup = async () => {
+    try {
+      const text = exportRssBackup(lib, { filters, categories: readList(catPref), boards: readList(boardPref) });
+      const saved = savedItems(lib).length;
+      if (await saveTextFile(`tubemarks-rss-backup-${stamp()}.json`, text, 'json')) {
+        toast({ text: `Backed up ${followedFeeds.length} feed${followedFeeds.length === 1 ? '' : 's'} and ${saved.toLocaleString()} saved article${saved === 1 ? '' : 's'}.` });
+      }
+    } catch (e) {
+      toast({ text: errorText(e) });
+    }
+  };
+
+  const importBackup = async () => {
+    try {
+      const file = await pickTextFile();
+      if (!file || !('text' in file)) return;
+      const r = await store.importBackup(file.text);
+      const p = r.backup.prefs;
+      if (p.filters) setFilters(mergeFilters(filters, p.filters, r.feedIdFor));
+      if (p.categories?.length) setCatPref(JSON.stringify([...new Set([...readList(catPref), ...p.categories])]));
+      if (p.boards?.length) setBoardPref(JSON.stringify([...new Set([...readList(boardPref), ...p.boards])]));
+      const parts = [
+        r.feeds.length && `${r.feeds.length} new feed${r.feeds.length === 1 ? '' : 's'}`,
+        r.articles && `${r.articles.toLocaleString()} saved article${r.articles === 1 ? '' : 's'}`,
+        r.merged && `marks and notes added to ${r.merged.toLocaleString()} article${r.merged === 1 ? '' : 's'} already here`,
+      ].filter(Boolean);
+      toast({ text: parts.length ? `Restored ${parts.join(', ')}.` : 'Everything in that backup is already here.' }, 8000);
+      await Promise.all(r.feeds.map((f) => store.refresh(f.id)));
+    } catch (e) {
+      toast({ text: errorText(e) });
+    }
+  };
+
+  const unfollowFeed = async (f: RssFeed) => {
+    const kept = await store.unfollow(f.id);
+    toast({ text: `Stopped following ${f.title}.${kept ? ` Its ${kept.toLocaleString()} saved article${kept === 1 ? ' stays' : 's stay'} in your saved lists.` : ''}` }, 8000);
   };
 
   // Keyboard: j/k move, Enter or o opens, m read/unread, s star, r refresh.
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (help || catalog || settings || filtersOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (help || catalog || settings || filtersOpen || health || e.ctrlKey || e.metaKey || e.altKey) return;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
       if (e.key === 'Enter' && t?.tagName === 'BUTTON') return;
       const at = items.findIndex((i) => i.id === cursor);
@@ -486,9 +565,14 @@ export function RssView({ shell }: { shell: Shell }) {
               )}
             </div>
           ))}
-          {!lib.feeds.length && <div className="hint" style={{ padding: '4px 10px' }}>Paste a site or feed address in the box at the top to follow it.</div>}
+          {!followedFeeds.length && <div className="hint" style={{ padding: '4px 10px' }}>Paste a site or feed address in the box at the top to follow it.</div>}
           <div className="nav-group">
             <button type="button" className="btn" onClick={() => setCatalog(true)}><IconRss size={14} />Discover feeds</button>
+            {lib.feeds.length > 0 && (
+              <button type="button" className="btn" onClick={() => setHealth(true)} title="Feeds that are failing or have gone quiet">
+                Feed health{problems > 0 && <span className="health-badge">{problems}</span>}
+              </button>
+            )}
           </div>
         </nav>
 
@@ -590,17 +674,40 @@ export function RssView({ shell }: { shell: Shell }) {
                 <button type="button" aria-pressed={show === 'all'} onClick={() => setShow('all')}>All</button>
               </div>
             )}
-            <button type="button" className="btn" onClick={() => void refresh()} disabled={!lib.feeds.length || busy || !isTauri()} title={isTauri() ? 'Refresh (R)' : 'Feeds are read in the desktop app'}>
+            <button type="button" className="btn" onClick={() => void refresh()} disabled={!followedFeeds.length || busy || !isTauri()} title={isTauri() ? 'Refresh (R)' : 'Feeds are read in the desktop app'}>
               <IconRefresh size={14} />{busy ? 'Refreshing…' : 'Refresh'}
             </button>
-            <button type="button" className="btn" onClick={() => void store.markAllRead(feed?.id)} disabled={!(feed ? unreadBy.get(feed.id) : totalUnread)}>Mark all read</button>
+            {!isSaved(scope) && (
+              <ActionMenu
+                label="Mark read"
+                title="Mark the articles in this list read"
+                disabled={!scopeUnread.length}
+                actions={[
+                  { label: 'All in this list', hint: `${scopeUnread.length.toLocaleString()} unread`, onPick: () => void markRead(0) },
+                  { label: 'Older than a day', hint: `${olderCount(1).toLocaleString()} unread`, disabled: !olderCount(1), onPick: () => void markRead(1) },
+                  { label: 'Older than a week', hint: `${olderCount(7).toLocaleString()} unread`, disabled: !olderCount(7), onPick: () => void markRead(7) },
+                ]}
+              />
+            )}
+            {isSaved(scope) && (
+              <ActionMenu
+                label="Export"
+                title="Save this list, with notes and highlights, as a file"
+                disabled={!items.length}
+                actions={[
+                  { label: 'Markdown (.md)', hint: 'For notes apps like Obsidian', onPick: () => void exportSaved('md', items, heading) },
+                  { label: 'Web page (.html)', hint: 'Opens in any browser', onPick: () => void exportSaved('html', items, heading) },
+                ]}
+              />
+            )}
             {feed && (
               <>
                 <button type="button" className="btn" onClick={() => setRenaming(feed.title)}><IconEdit size={14} />Rename</button>
                 <button
                   type="button"
                   className={`btn${confirmUnfollow ? ' btn-danger' : ''}`}
-                  onClick={() => (confirmUnfollow ? void store.unfollow(feed.id).then(() => toast({ text: `Stopped following ${feed.title}.` })) : setConfirmUnfollow(true))}
+                  title="Starred, saved and annotated articles from this feed are kept"
+                  onClick={() => (confirmUnfollow ? void unfollowFeed(feed) : setConfirmUnfollow(true))}
                   onBlur={() => setConfirmUnfollow(false)}
                 >
                   <IconTrash size={14} />{confirmUnfollow ? 'Click again to unfollow' : 'Unfollow'}
@@ -621,7 +728,7 @@ export function RssView({ shell }: { shell: Shell }) {
             <span className="result-count">{items.length.toLocaleString()} article{items.length === 1 ? '' : 's'}</span>
           </div>
 
-          {!lib.feeds.length ? (
+          {!followedFeeds.length && !lib.items.length ? (
             <div className="empty">
               <IconRss size={36} />
               <h2>Follow sites you read</h2>
@@ -730,7 +837,8 @@ export function RssView({ shell }: { shell: Shell }) {
           }
         />
       )}
-      {filtersOpen && <FiltersDialog prefs={filters} feeds={lib.feeds} onChange={setFilters} onClose={() => setFiltersOpen(false)} />}
+      {health && <FeedHealthDialog lib={lib} store={store} onClose={() => setHealth(false)} onShowFeed={(id) => setScope(id)} />}
+      {filtersOpen && <FiltersDialog prefs={filters} feeds={followedFeeds} onChange={setFilters} onClose={() => setFiltersOpen(false)} />}
       {settings && (
         <SettingsDialog
           onClose={() => setSettings(false)}
@@ -745,6 +853,23 @@ export function RssView({ shell }: { shell: Shell }) {
             onExport: () => { setSettings(false); void exportOpml(); },
           }}
           extra={
+            <>
+            <div className="field">
+              <span>Saved articles</span>
+              <span className="hint">Starred, Read later, boards, notes and highlights, as a file you can read anywhere.</span>
+              <div className="row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn" onClick={() => { setSettings(false); void exportSaved('md', savedItems(lib), 'Saved articles'); }}>Export as Markdown</button>
+                <button type="button" className="btn" onClick={() => { setSettings(false); void exportSaved('html', savedItems(lib), 'Saved articles'); }}>Export as web page</button>
+              </div>
+            </div>
+            <div className="field">
+              <span>RSS backup</span>
+              <span className="hint">Every feed and category, saved articles with their notes and highlights, filters and boards. Restoring adds to what’s here and never removes anything.</span>
+              <div className="row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn" onClick={() => { setSettings(false); void exportBackup(); }}>Back up</button>
+                <button type="button" className="btn" onClick={() => { setSettings(false); void importBackup(); }}>Restore from backup</button>
+              </div>
+            </div>
             <div className="field">
               <span>Reading</span>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
@@ -757,6 +882,7 @@ export function RssView({ shell }: { shell: Shell }) {
                 <span className="hint" style={{ fontWeight: 400 }}>The article’s text only, without the site’s menus and ads.</span>
               </label>
             </div>
+            </>
           }
         />
       )}
