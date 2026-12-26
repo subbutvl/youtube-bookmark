@@ -55,6 +55,10 @@ export type SongCandidate =
 export class SongStore {
   private lib: SongLibrary = { songs: [] };
   private listeners = new Set<() => void>();
+  /** Called with what a delete removed (for the Trash). */
+  onRemoved?: (removed: Song[]) => void | Promise<void>;
+  /** Called with the ids a restore brought back. */
+  onRestored?: (ids: string[]) => void;
   fetching = new Set<string>();
   progress: SongProgress | null = null;
   lastError = '';
@@ -217,12 +221,25 @@ export class SongStore {
     await this.storage.save([next]);
   }
 
-  async remove(ids: string[]) {
-    if (!ids.length) return;
-    await this.storage.delete(ids);
+  /** Deletes and returns what was removed, so it can be undone or kept in the Trash (unless `quiet`). */
+  async remove(ids: string[], opts: { quiet?: boolean } = {}): Promise<Song[]> {
+    if (!ids.length) return [];
     const drop = new Set(ids);
-    this.lib.songs = this.lib.songs.filter((s) => !drop.has(s.id));
+    const removed = this.lib.songs.filter((x) => drop.has(x.id));
+    // Saved to the Trash first, so a failed save never loses the item.
+    if (!opts.quiet && removed.length) await this.onRemoved?.(removed);
+    await this.storage.delete(ids);
+    this.lib.songs = this.lib.songs.filter((x) => !drop.has(x.id));
     this.emit();
+    return removed;
+  }
+
+  /** Puts deleted entries back, as they were; any saved again since are skipped. Returns how many came back. */
+  async restore(entries: Song[]): Promise<number> {
+    const back = entries.filter((x) => !this.lib.songs.some((y) => y.id === x.id) && !this.find(x));
+    await this.put(back);
+    this.onRestored?.(entries.map((x) => x.id));
+    return back.length;
   }
 
   /** Looks the songs up: their Wikipedia article and Wikidata item when they have one, then a video on YouTube. */
