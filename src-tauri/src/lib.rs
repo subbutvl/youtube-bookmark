@@ -1,3 +1,5 @@
+mod backup;
+
 use serde::Serialize;
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{ConnectOptions, Row};
@@ -319,6 +321,11 @@ fn browser_bookmark_files() -> Vec<BrowserBookmarks> {
     out
 }
 
+/// The newest database format this version of the app knows.
+pub(crate) fn newest_migration() -> i64 {
+    migrations().iter().map(|m| m.version).max().unwrap_or(0)
+}
+
 fn migrations() -> Vec<Migration> {
     vec![
     Migration {
@@ -439,6 +446,8 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before the database is opened: finish a restore, and back up before an update changes it.
+    backup::prepare_database(newest_migration());
     tauri::Builder::default()
         // Must come first: a second launch hands over to the running app (even when it's in the tray) and exits.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
@@ -460,7 +469,7 @@ pub fn run() {
                 w.app_handle().exit(0);
             }
         })
-        .invoke_handler(tauri::generate_handler![read_text_file, write_text_file, read_legacy_db, show_channel_view, move_channel_view, close_channel_view, channel_view_nav, fetch_page, fetch_text, post_json, browser_bookmark_files])
+        .invoke_handler(tauri::generate_handler![read_text_file, write_text_file, read_legacy_db, show_channel_view, move_channel_view, close_channel_view, channel_view_nav, fetch_page, fetch_text, post_json, browser_bookmark_files, backup::backup_info, backup::set_backup_settings, backup::make_backup, backup::inspect_backup, backup::stage_restore, backup::take_restore_marker, backup::open_backup_folder, backup::restart_app])
         .run(tauri::generate_context!())
         .expect("error while running TubeMarks");
 }

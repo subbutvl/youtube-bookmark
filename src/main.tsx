@@ -12,6 +12,7 @@ import { ReadStore } from './lib/read-store';
 import { RssStore } from './lib/rss-store';
 import { SongStore } from './lib/song-store';
 import { isTauri, MemoryStorage, SqliteStorage } from './lib/storage';
+import { backUpIfDue, finishRestore, setBackupStorage } from './lib/backups';
 import { mediaCountry, StoreProvider, ToastProvider } from './state';
 import { applyTabStyle, applyTypography } from './lib/typography';
 import './styles.css';
@@ -26,6 +27,13 @@ async function start() {
   try {
     // In the desktop app the library lives in SQLite; in a plain browser (npm run dev) it's a local preview.
     const storage = isTauri() ? await SqliteStorage.open() : new MemoryStorage('tubemarks-preview');
+    setBackupStorage(storage);
+    // Right after a restore: bring back the preferences saved in the backup.
+    const restored = isTauri() && (await finishRestore(storage).catch(() => false));
+    if (restored) {
+      applyTypography();
+      applyTabStyle();
+    }
     const store = new LibraryStore(storage, undefined, import.meta.env.VITE_YOUTUBE_API_KEY ?? '');
     const linkStore = new LinkStore(storage.links, fetchPageMeta);
     const rssStore = new RssStore(storage.rss, fetchText);
@@ -62,6 +70,10 @@ async function start() {
       readStore.resume();
       songStore.resume();
       setInterval(() => void rssStore.refreshAll(REFRESH_MS), 5 * 60_000);
+      // The daily backup: a minute after launch (so it doesn't slow the start), then checked every hour.
+      const daily = () => void backUpIfDue().catch((e) => console.warn('Daily backup failed', e));
+      setTimeout(daily, 60_000);
+      setInterval(daily, 60 * 60_000);
     }
     root.render(
       <StrictMode>
