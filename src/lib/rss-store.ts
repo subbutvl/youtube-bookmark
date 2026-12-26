@@ -1,7 +1,8 @@
 import { discoverFeeds, guessFeedUrls, looksLikeFeed, parseFeed, parseOpml, toOpml, type ParsedFeed } from './feed';
 import { TEXT_LIMIT } from './feed';
 import { knownFeedFor } from './rss-filters';
-import { isKept, ITEMS_PER_FEED, type RssFeed, type RssItem, type RssLibrary } from './rss-types';
+import { isFollowed, isKept, ITEMS_PER_FEED, type RssFeed, type RssItem, type RssLibrary } from './rss-types';
+import { parseRssBackup, type RssBackup } from './rss-export';
 import type { RssStorage } from './storage';
 
 /** Downloads a feed or page as text; injected so tests and the browser preview can stub it. */
@@ -28,6 +29,13 @@ function normalizeInput(input: string): string {
 
 const urlKey = (u: string) => u.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
 const sameUrl = (a: string, b: string) => urlKey(a) === urlKey(b);
+function hostOrUrl(u: string) {
+  try {
+    return new URL(u).hostname.replace(/^www\./, '');
+  } catch {
+    return u;
+  }
+}
 
 /** The RSS tab's feeds and articles, kept in memory and written through to storage. */
 export class RssStore {
@@ -70,12 +78,13 @@ export class RssStore {
     // Subreddits and YouTube channels or playlists have feeds at known addresses.
     const url = knownFeedFor(input) ?? normalizeInput(input);
     const known = this.lib.feeds.find((f) => sameUrl(f.url, url) || (f.siteUrl && sameUrl(f.siteUrl, url)));
-    if (known) return { feed: known, existed: true };
+    if (known) return known.unfollowedAt ? { feed: await this.refollow(known.id), existed: false } : { feed: known, existed: true };
     const { feedUrl, finalUrl, parsed } = await this.locate(url);
     const again = this.lib.feeds.find((f) => sameUrl(f.url, feedUrl) || sameUrl(f.url, finalUrl));
     if (again) {
       // Followed earlier under its redirected address: remember the one given, so it's recognized next time.
       if (!sameUrl(again.url, feedUrl)) await this.updateFeedUrl(again.id, feedUrl);
+      if (again.unfollowedAt) return { feed: await this.refollow(again.id), existed: false };
       return { feed: this.lib.feeds.find((f) => f.id === again.id)!, existed: true };
     }
     const feed: RssFeed = {
@@ -157,7 +166,7 @@ export class RssStore {
   /** Reads one feed again. Failures are kept on the feed, not thrown. */
   async refresh(feedId: string): Promise<number> {
     const feed = this.lib.feeds.find((f) => f.id === feedId);
-    if (!feed || this.refreshing.has(feedId)) return 0;
+    if (!feed || feed.unfollowedAt || this.refreshing.has(feedId)) return 0;
     this.refreshing.add(feedId);
     this.emit();
     let added = 0;
@@ -168,9 +177,9 @@ export class RssStore {
       const fresh = await this.merge(feed, parsed);
       added = fresh.length;
       if (fresh.length) this.onNewItems?.(fresh, feed);
-      next = { ...feed, siteUrl: feed.siteUrl || parsed.siteUrl, description: feed.description || parsed.description, lastFetchedAt: now(), lastError: null };
+      next = { ...feed, siteUrl: feed.siteUrl || parsed.siteUrl, description: feed.description || parsed.description, lastFetchedAt: now(), lastError: null, failingSince: null };
     } catch (e) {
-      next = { ...feed, lastFetchedAt: now(), lastError: e instanceof Error ? e.message : String(e) };
+      next = { ...feed, lastFetchedAt: now(), lastError: e instanceof Error ? e.message : String(e), failingSince: feed.failingSince ?? now() };
     }
     await this.storage.saveFeeds([next]);
     this.lib.feeds = this.lib.feeds.map((f) => (f.id === feedId ? next : f));
@@ -182,7 +191,7 @@ export class RssStore {
   /** Reads every feed (or those not read for `olderThanMs`). Returns how many new articles came in. */
   async refreshAll(olderThanMs = 0): Promise<number> {
     const cutoff = Date.now() - olderThanMs;
-    const queue = this.lib.feeds.filter((f) => !olderThanMs || !f.lastFetchedAt || Date.parse(f.lastFetchedAt) < cutoff).map((f) => f.id);
+    const queue = this.lib.feeds.filter((f) => isFollowed(f) && (!olderThanMs || !f.lastFetchedAt || Date.parse(f.lastFetchedAt) < cutoff)).map((f) => f.id);
     let added = 0;
     const work = async () => {
       for (let id = queue.shift(); id; id = queue.shift()) added += await this.refresh(id);
@@ -209,6 +218,14 @@ export class RssStore {
 
   setRead(ids: string[], read: boolean) {
     return this.patchItems(ids, (i) => (i.read === read ? null : { ...i, read }));
+  }
+
+  /** Marks these articles read, if they were published (or came in) before `before`. Returns how many changed. */
+  async markReadBefore(ids: string[], before: number): Promise<number> {
+    const want = new Set(ids);
+    const hit = this.lib.items.filter((i) => want.has(i.id) && !i.read && Date.parse(i.publishedAt ?? i.fetchedAt) < before).map((i) => i.id);
+    await this.setRead(hit, true);
+    return hit.length;
   }
 
   /** Marks every article read, or those of one feed. */
@@ -291,13 +308,55 @@ export class RssStore {
 
   /** True when a feed with this address is already followed. */
   isFollowing(url: string) {
-    return this.lib.feeds.some((f) => sameUrl(f.url, url));
+    return this.lib.feeds.some((f) => isFollowed(f) && sameUrl(f.url, url));
   }
 
-  async unfollow(id: string) {
-    await this.storage.deleteFeeds([id]);
-    this.lib.feeds = this.lib.feeds.filter((f) => f.id !== id);
-    this.lib.items = this.lib.items.filter((i) => i.feedId !== id);
+  /**
+   * Stops following feeds. A feed with starred, saved or annotated articles is kept, unread
+   * and out of the feed list, so those articles stay; the rest of its articles go. Returns how
+   * many saved articles were kept.
+   */
+  async unfollow(ids: string | string[]): Promise<number> {
+    const want = new Set(typeof ids === 'string' ? [ids] : ids);
+    const feeds = this.lib.feeds.filter((f) => want.has(f.id));
+    const keptBy = new Map<string, number>();
+    for (const i of this.lib.items) if (want.has(i.feedId) && isKept(i)) keptBy.set(i.feedId, (keptBy.get(i.feedId) ?? 0) + 1);
+    const gone = feeds.filter((f) => !keptBy.has(f.id)).map((f) => f.id);
+    const archived = feeds.filter((f) => keptBy.has(f.id)).map((f) => ({ ...f, unfollowedAt: f.unfollowedAt ?? now(), lastError: null, failingSince: null }));
+    if (gone.length) await this.storage.deleteFeeds(gone);
+    const drop = this.lib.items.filter((i) => keptBy.has(i.feedId) && !isKept(i)).map((i) => i.id);
+    if (drop.length) await this.storage.deleteItems(drop);
+    if (archived.length) await this.storage.saveFeeds(archived);
+    const goneSet = new Set(gone);
+    const dropSet = new Set(drop);
+    const byId = new Map(archived.map((f) => [f.id, f]));
+    this.lib.feeds = this.lib.feeds.filter((f) => !goneSet.has(f.id)).map((f) => byId.get(f.id) ?? f);
+    this.lib.items = this.lib.items.filter((i) => !goneSet.has(i.feedId) && !dropSet.has(i.id));
+    this.emit();
+    return [...keptBy.values()].reduce((a, b) => a + b, 0);
+  }
+
+  /** Follows an unfollowed feed again and reads it. */
+  async refollow(id: string): Promise<RssFeed> {
+    const feed = this.lib.feeds.find((f) => f.id === id);
+    if (!feed) throw new Error('That feed is gone.');
+    if (feed.unfollowedAt) {
+      const next = { ...feed, unfollowedAt: null };
+      await this.storage.saveFeeds([next]);
+      this.lib.feeds = this.lib.feeds.map((f) => (f.id === id ? next : f));
+      this.emit();
+      await this.refresh(id);
+    }
+    return this.lib.feeds.find((f) => f.id === id)!;
+  }
+
+  /** Removes feeds and every article from them, saved ones too. */
+  async deleteFeeds(ids: string[]) {
+    if (!ids.length) return;
+    const want = new Set(ids);
+    await this.storage.deleteFeeds(ids);
+    this.lib.feeds = this.lib.feeds.filter((f) => !want.has(f.id));
+    this.lib.items = this.lib.items.filter((i) => !want.has(i.feedId));
     this.emit();
   }
 
@@ -314,21 +373,103 @@ export class RssStore {
       } catch {
         continue;
       }
-      if ([...this.lib.feeds, ...added].some((f) => sameUrl(f.url, url))) {
+      const had = this.lib.feeds.find((f) => sameUrl(f.url, url));
+      if (had?.unfollowedAt) {
+        // Unfollowed earlier but kept for its saved articles: follow it again.
+        const next = { ...had, unfollowedAt: null };
+        await this.storage.saveFeeds([next]);
+        this.lib.feeds = this.lib.feeds.map((f) => (f.id === had.id ? next : f));
+        added.push(next);
+        continue;
+      }
+      if (had || added.some((f) => sameUrl(f.url, url))) {
         existing++;
         continue;
       }
       added.push({ id: uid(), url, title: o.title || new URL(url).hostname, siteUrl: o.siteUrl, description: '', folder: o.folder, lastFetchedAt: null, lastError: null, createdAt: now() });
     }
-    if (added.length) {
-      await this.storage.saveFeeds(added);
-      this.lib.feeds = [...this.lib.feeds, ...added];
-      this.emit();
+    const fresh = added.filter((f) => !this.lib.feeds.some((x) => x.id === f.id));
+    if (fresh.length) {
+      await this.storage.saveFeeds(fresh);
+      this.lib.feeds = [...this.lib.feeds, ...fresh];
     }
+    if (added.length) this.emit();
     return { added, existing };
   }
 
+  /** The followed feeds, for other feed readers. */
   exportOpml(): string {
-    return toOpml(this.lib.feeds.map((f) => ({ url: f.url, title: f.title, siteUrl: f.siteUrl, folder: f.folder })));
+    return toOpml(this.lib.feeds.filter(isFollowed).map((f) => ({ url: f.url, title: f.title, siteUrl: f.siteUrl, folder: f.folder })));
+  }
+
+  /**
+   * Adds the feeds and saved articles from an RSS backup. Feeds already here stay as they are;
+   * saved articles already here get the backup's stars, boards, notes and highlights added to
+   * their own. Returns the feeds that were added and followed (to be read next) and counts.
+   */
+  async importBackup(text: string): Promise<{ backup: RssBackup; feeds: RssFeed[]; articles: number; merged: number; feedIdFor: (oldId: string) => string | null }> {
+    const backup = parseRssBackup(text);
+    const at = now();
+    const newFeeds: RssFeed[] = [];
+    const feedFor = new Map<string, RssFeed>();
+    for (const b of backup.feeds) {
+      const had = [...this.lib.feeds, ...newFeeds].find((f) => sameUrl(f.url, b.url));
+      if (had) {
+        feedFor.set(b.url, had);
+        continue;
+      }
+      const f: RssFeed = {
+        id: uid(), url: b.url, title: b.title || hostOrUrl(b.url), siteUrl: b.siteUrl, description: '', folder: b.folder,
+        lastFetchedAt: null, lastError: null, failingSince: null, unfollowedAt: b.followed ? null : at, createdAt: b.createdAt ?? at,
+      };
+      newFeeds.push(f);
+      feedFor.set(b.url, f);
+    }
+    if (newFeeds.length) {
+      await this.storage.saveFeeds(newFeeds);
+      this.lib.feeds = [...this.lib.feeds, ...newFeeds];
+    }
+    const changed: RssItem[] = [];
+    let articles = 0;
+    let merged = 0;
+    const items = [...this.lib.items];
+    const byKey = new Map(items.map((i, n) => [`${i.feedId}\u0000${i.guid}`, n]));
+    for (const b of backup.items) {
+      const feed = feedFor.get(b.feedUrl);
+      if (!feed) continue;
+      const key = `${feed.id}\u0000${b.guid}`;
+      const at2 = byKey.get(key);
+      if (at2 !== undefined) {
+        const old = items[at2];
+        const next: RssItem = {
+          ...old,
+          starred: old.starred || b.starred,
+          later: !!old.later || b.later,
+          read: old.read || b.read,
+          boards: [...new Set([...(old.boards ?? []), ...b.boards])],
+          note: old.note?.trim() ? (b.note && !old.note.includes(b.note) ? `${old.note}\n\n${b.note}` : old.note) : b.note,
+          highlights: [...new Set([...(old.highlights ?? []), ...b.highlights])],
+        };
+        if (JSON.stringify(next) !== JSON.stringify(old)) {
+          items[at2] = next;
+          changed.push(next);
+          merged++;
+        }
+        continue;
+      }
+      const item: RssItem = {
+        id: uid(), feedId: feed.id, guid: b.guid, title: b.title, url: b.url, summary: b.summary, author: b.author, publishedAt: b.publishedAt,
+        imageUrl: b.imageUrl, read: b.read, starred: b.starred, later: b.later, boards: b.boards, note: b.note, highlights: b.highlights, fetchedAt: b.fetchedAt ?? at,
+      };
+      byKey.set(key, items.length);
+      items.push(item);
+      changed.push(item);
+      articles++;
+    }
+    if (changed.length) await this.storage.saveItems(changed);
+    this.lib.items = items;
+    this.emit();
+    const ids = new Map(backup.feeds.flatMap((b) => (b.id && feedFor.get(b.url) ? [[b.id, feedFor.get(b.url)!.id] as const] : [])));
+    return { backup, feeds: newFeeds.filter(isFollowed), articles, merged, feedIdFor: (oldId) => ids.get(oldId) ?? null };
   }
 }

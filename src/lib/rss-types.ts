@@ -10,6 +10,13 @@ export interface RssFeed {
   lastFetchedAt: string | null;
   /** Why the last refresh failed, or null. */
   lastError: string | null;
+  /** When refreshes started failing (cleared by the next good one), or null. */
+  failingSince?: string | null;
+  /**
+   * When the feed was unfollowed while it still had saved articles. It isn't read any more and
+   * is left out of the feed list, but its starred, saved and annotated articles stay.
+   */
+  unfollowedAt?: string | null;
   createdAt: string;
 }
 
@@ -46,3 +53,6 @@ export const ITEMS_PER_FEED = 200;
 
 /** Starred, Read later, on a board, or with notes: never cleared from the feed. */
 export const isKept = (i: RssItem) => i.starred || !!i.later || !!i.boards?.length || !!i.note || !!i.highlights?.length;
+
+/** Feeds that are followed now (not kept only for their saved articles). */
+export const isFollowed = (f: RssFeed) => !f.unfollowedAt;

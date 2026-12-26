@@ -784,3 +784,25 @@ html[data-tab-style='icons'] .mode-switch button { padding: 0 9px; position: rel
   content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 60;
   padding: 4px 8px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none;
 }
+
+/* ---------- RSS action menus and feed health ---------- */
+.action-pop { width: 240px; left: 0; right: auto; }
+.action-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 8px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; text-align: left; cursor: pointer; }
+.action-opt:hover:not(:disabled) { background: var(--surface2); }
+.action-opt:disabled { opacity: 0.45; cursor: default; }
+.action-opt .hint { font-size: 12px; }
+.health-badge { margin-left: 6px; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; }
+.health-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.health-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+.health-row:last-child { border-bottom: 0; }
+.health-row input[type='checkbox'] { width: 16px; height: 16px; }
+.health-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.health-title { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
+.health-meta { font-size: 12px; color: var(--muted); }
+.health-err { font-size: 12px; color: var(--danger); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.health-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.status-chip { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 9px; white-space: nowrap; background: var(--surface2); color: var(--muted); }
+.status-chip.broken, .status-chip.dead { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+.status-chip.quiet { background: color-mix(in srgb, #c9a227 20%, transparent); color: #a07c00; }
+.status-chip.ok { background: color-mix(in srgb, #2e9d57 15%, transparent); color: #2e9d57; }
+.health-bulk { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
