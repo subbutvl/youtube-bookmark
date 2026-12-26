@@ -835,3 +835,11 @@ html[data-tab-style='icons'] .mode-switch button { padding: 0 9px; position: rel
 .theme-swatch span:last-child { width: 18px; height: 100%; border-radius: 4px; }
 .settings-col .seg { align-self: flex-start; }
 .settings-row { display: flex; flex-wrap: wrap; gap: 18px 28px; }
+/* ---------- trash ---------- */
+.trash-panel { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.trash-list { display: flex; flex-direction: column; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; }
+.trash-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.trash-row:last-child { border-bottom: 0; }
+.trash-row input { width: 16px; height: 16px; }
+.trash-main { display: flex; flex-direction: column; min-width: 0; }
+.trash-main .hint { font-size: 12px; }

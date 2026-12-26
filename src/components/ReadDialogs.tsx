@@ -423,7 +423,7 @@ export function ReadDetail({ item, onClose, onEdit }: { item: ReadItem; onClose:
             type="button"
             className={`btn${confirmDelete ? ' btn-danger' : ''}`}
             onBlur={() => setConfirmDelete(false)}
-            onClick={() => (confirmDelete ? void store.remove([item.id]).then(() => { toast({ text: `Deleted ${item.title}.` }); onClose(); }) : setConfirmDelete(true))}
+            onClick={() => (confirmDelete ? void store.remove([item.id]).then((gone) => { toast({ text: `Deleted ${item.title}.`, action: { label: 'Undo', run: () => void store.restore(gone) } }, 7000); onClose(); }) : setConfirmDelete(true))}
           >
             <IconTrash size={14} />{confirmDelete ? 'Click again to delete' : 'Delete'}
           </button>

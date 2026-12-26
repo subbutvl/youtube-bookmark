@@ -59,6 +59,10 @@ export interface MediaProgress {
 export class MediaStore {
   private lib: MediaLibrary = { items: [] };
   private listeners = new Set<() => void>();
+  /** Called with what a delete removed (for the Trash). */
+  onRemoved?: (removed: MediaItem[]) => void | Promise<void>;
+  /** Called with the ids a restore brought back. */
+  onRestored?: (ids: string[]) => void;
   /** Titles being looked up right now. */
   fetching = new Set<string>();
   progress: MediaProgress | null = null;
@@ -270,7 +274,7 @@ export class MediaStore {
       metadataStatus: keep.metadataStatus === 'ok' || dup.metadataStatus === 'ok' ? 'ok' : keep.metadataStatus,
       updatedAt: now(),
     }]);
-    await this.remove([dup.id]);
+    await this.remove([dup.id], { quiet: true });
   }
 
   /** Finds titles saved twice and merges each pair. Returns how many were merged. */
@@ -288,12 +292,25 @@ export class MediaStore {
     return merged;
   }
 
-  async remove(ids: string[]) {
-    if (!ids.length) return;
-    await this.storage.delete(ids);
+  /** Deletes and returns what was removed, so it can be undone or kept in the Trash (unless `quiet`). */
+  async remove(ids: string[], opts: { quiet?: boolean } = {}): Promise<MediaItem[]> {
+    if (!ids.length) return [];
     const drop = new Set(ids);
-    this.lib.items = this.lib.items.filter((i) => !drop.has(i.id));
+    const removed = this.lib.items.filter((x) => drop.has(x.id));
+    // Saved to the Trash first, so a failed save never loses the item.
+    if (!opts.quiet && removed.length) await this.onRemoved?.(removed);
+    await this.storage.delete(ids);
+    this.lib.items = this.lib.items.filter((x) => !drop.has(x.id));
     this.emit();
+    return removed;
+  }
+
+  /** Puts deleted entries back, as they were; any saved again since are skipped. Returns how many came back. */
+  async restore(entries: MediaItem[]): Promise<number> {
+    const back = entries.filter((x) => !this.lib.items.some((y) => y.id === x.id) && !this.find(x));
+    await this.put(back);
+    this.onRestored?.(entries.map((x) => x.id));
+    return back.length;
   }
 
   /** Adds the top 250 list for movies or TV shows (titles already saved are skipped) and looks them up. */

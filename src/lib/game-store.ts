@@ -67,6 +67,10 @@ export interface GameCandidate {
 export class GameStore {
   private lib: GameLibrary = { games: [] };
   private listeners = new Set<() => void>();
+  /** Called with what a delete removed (for the Trash). */
+  onRemoved?: (removed: Game[]) => void | Promise<void>;
+  /** Called with the ids a restore brought back. */
+  onRestored?: (ids: string[]) => void;
   /** Games being looked up right now. */
   fetching = new Set<string>();
   progress: GameProgress | null = null;
@@ -206,12 +210,25 @@ export class GameStore {
     await this.put([next]);
   }
 
-  async remove(ids: string[]) {
-    if (!ids.length) return;
-    await this.storage.delete(ids);
+  /** Deletes and returns what was removed, so it can be undone or kept in the Trash (unless `quiet`). */
+  async remove(ids: string[], opts: { quiet?: boolean } = {}): Promise<Game[]> {
+    if (!ids.length) return [];
     const drop = new Set(ids);
-    this.lib.games = this.lib.games.filter((g) => !drop.has(g.id));
+    const removed = this.lib.games.filter((x) => drop.has(x.id));
+    // Saved to the Trash first, so a failed save never loses the item.
+    if (!opts.quiet && removed.length) await this.onRemoved?.(removed);
+    await this.storage.delete(ids);
+    this.lib.games = this.lib.games.filter((x) => !drop.has(x.id));
     this.emit();
+    return removed;
+  }
+
+  /** Puts deleted entries back, as they were; any saved again since are skipped. Returns how many came back. */
+  async restore(entries: Game[]): Promise<number> {
+    const back = entries.filter((x) => !this.lib.games.some((y) => y.id === x.id) && !this.find(x));
+    await this.put(back);
+    this.onRestored?.(entries.map((x) => x.id));
+    return back.length;
   }
 
   /** Looks the games up: their Wikipedia article (cover, summary) and its Wikidata item (official site, IGN, trailer). */
