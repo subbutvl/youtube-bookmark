@@ -34,7 +34,7 @@ export interface HttpAnswer {
 
 export const STATE_LABEL: Record<CheckState, string> = {
   dead: 'Gone',
-  removed: 'Removed',
+  removed: 'Gone from YouTube',
   private: 'Private',
   unreachable: 'Didn’t answer',
 };

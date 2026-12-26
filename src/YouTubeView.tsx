@@ -522,17 +522,17 @@ export function YouTubeView({ shell }: { shell: Shell }) {
           noun="bookmark"
           items={lib.bookmarks.map((b) => ({ id: b.id, title: b.title, url: b.url }))}
           blocked={store.hasApiKey ? undefined : 'Add your YouTube API key in Settings first; the check asks YouTube about each bookmark.'}
-          how="Asks YouTube which videos, Shorts, playlists and channels were removed or made private. It uses about 1 unit of your daily API quota per 50 bookmarks."
+          how="Asks YouTube which videos, Shorts, playlists and channels were removed or made private. It uses about 1 unit of your daily API quota (10,000) per 50 bookmarks, plus 1 for each channel saved by its @handle."
           run={async (list, onProgress, signal) => {
             const byId = new Map(lib.bookmarks.map((b) => [b.id, b]));
             const problems: CheckProblem[] = [];
             let done = 0;
-            for (let i = 0; i < list.length && !signal.aborted; i += 200) {
-              const chunk = list.slice(i, i + 200).map((it) => byId.get(it.id)).filter((b): b is Bookmark => !!b);
+            for (let i = 0; i < list.length && !signal.aborted; i += 50) {
+              const chunk = list.slice(i, i + 50).map((it) => byId.get(it.id)).filter((b): b is Bookmark => !!b);
               const found = await store.availability(chunk);
               for (const b of chunk) {
                 const a = found.get(`${b.type}:${b.youtubeId}`) ?? 'ok';
-                if (a === 'removed') problems.push({ id: b.id, state: 'removed', reason: b.type === 'channel' ? 'The channel no longer exists' : `The ${b.type === 'playlist' ? 'playlist' : 'video'} was removed from YouTube` });
+                if (a === 'removed') problems.push({ id: b.id, state: 'removed', reason: b.type === 'channel' ? 'YouTube no longer finds this channel' : `YouTube no longer shows this ${b.type === 'playlist' ? 'playlist' : 'video'}: it was removed or made private` });
                 else if (a === 'private') problems.push({ id: b.id, state: 'private', reason: 'It was made private' });
               }
               done += chunk.length;
