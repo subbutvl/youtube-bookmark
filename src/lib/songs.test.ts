@@ -127,6 +127,21 @@ describe('SongStore', () => {
     expect(r.draft).toMatchObject({ title: 'Yellow', artist: 'Coldplay', videoId: 'yKNxeF4KMsY' });
   });
 
+  it('keeps both of two changes made one right after the other', async () => {
+    const store = new SongStore(new MemoryStorage().songs, null);
+    const { song } = await store.addManual(blankSong({ title: 'Roja', artist: 'SPB' }));
+    await Promise.all([store.update(song.id, { notes: 'lovely' }), store.update(song.id, { status: 'loved' })]);
+    expect(store.getSnapshot().songs[0]).toMatchObject({ notes: 'lovely', status: 'loved' });
+  });
+
+  it('offers a pasted Wikipedia link only when it is about a song', async () => {
+    const page = (title: string, description: string) => JSON.stringify({ query: { pages: [{ title, description, extract: '', pageprops: {} }] } });
+    const film = new SongStore(new MemoryStorage().songs, { get: async () => page('Roja', '1992 film by Mani Ratnam') });
+    expect((await film.search('https://en.wikipedia.org/wiki/Roja')).candidates).toEqual([]);
+    const song = new SongStore(new MemoryStorage().songs, { get: async () => page('Yellow (Coldplay song)', '2000 single by Coldplay') });
+    expect((await song.search('https://en.wikipedia.org/wiki/Yellow_(Coldplay_song)')).candidates).toHaveLength(1);
+  });
+
   it('keeps a status changed while the lookup runs, and blocks duplicates', async () => {
     const store = new SongStore(new MemoryStorage().songs, fetchers(), async () => {});
     await store.init();

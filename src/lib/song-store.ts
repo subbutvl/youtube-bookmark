@@ -130,7 +130,8 @@ export class SongStore {
     const article = wikiTitleFromUrl(t);
     if (article) {
       const page = (await wikiPages(f, [article])).get(article);
-      return { candidates: page ? [{ source: 'wiki', title: page.title, description: page.description, thumbUrl: page.imageUrl }] : [], draft: null };
+      // An album, film or singer's article isn't offered as a song.
+      return { candidates: page && isSongPage(page) ? [{ source: 'wiki', title: page.title, description: page.description, thumbUrl: page.imageUrl }] : [], draft: null };
     }
     const vid = /youtu\.?be/.test(t) || /^[\w-]{11}$/.test(t) ? youtubeId(t) : '';
     if (vid) {
@@ -210,7 +211,10 @@ export class SongStore {
     const next = { ...old, ...patch, id, updatedAt: now() };
     const twin = 'title' in patch || 'artist' in patch ? this.find(next, id) : undefined;
     if (twin) throw new Error(`That would duplicate “${twin.title}”${twin.artist ? ` by ${twin.artist}` : ''}, which is already saved.`);
-    await this.put([next]);
+    // Shown at once, before the save finishes, so a second change right after (notes, then status) builds on this one.
+    this.lib.songs = this.lib.songs.map((s) => (s.id === id ? next : s));
+    this.emit();
+    await this.storage.save([next]);
   }
 
   async remove(ids: string[]) {
