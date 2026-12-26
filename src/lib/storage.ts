@@ -55,6 +55,10 @@ export interface RssStorage {
   deleteFeeds(ids: string[]): Promise<void>;
   saveItems(items: RssItem[]): Promise<void>;
   deleteItems(ids: string[]): Promise<void>;
+  /** Stores articles' full text for search (kept apart: it's never loaded whole). */
+  saveTexts(rows: { id: string; text: string }[]): Promise<void>;
+  /** Articles whose full text holds every word (case-insensitive). */
+  searchTexts(words: string[]): Promise<string[]>;
 }
 
 export interface LinkStorage {
@@ -83,6 +87,8 @@ export class MemoryStorage implements Storage {
   private lib: Library = { bookmarks: [], categories: [], tags: [] };
   private linkLib: LinkLibrary = { links: [], categories: [], tags: [] };
   private rssLib: RssLibrary = { feeds: [], items: [] };
+  /** Full article text, not kept between preview sessions. */
+  private rssText = new Map<string, string>();
   private mediaLib: MediaLibrary = { items: [] };
   private gameLib: GameLibrary = { games: [] };
   private readLib: ReadLibrary = { items: [] };
@@ -201,6 +207,7 @@ export class MemoryStorage implements Storage {
       async deleteFeeds(ids) {
         const drop = new Set(ids);
         self.rssLib.feeds = self.rssLib.feeds.filter((f) => !drop.has(f.id));
+        for (const i of self.rssLib.items) if (drop.has(i.feedId)) self.rssText.delete(i.id);
         self.rssLib.items = self.rssLib.items.filter((i) => !drop.has(i.feedId));
         self.persist();
       },
@@ -211,7 +218,15 @@ export class MemoryStorage implements Storage {
       async deleteItems(ids) {
         const drop = new Set(ids);
         self.rssLib.items = self.rssLib.items.filter((i) => !drop.has(i.id));
+        for (const id of ids) self.rssText.delete(id);
         self.persist();
+      },
+      async saveTexts(rows) {
+        for (const r of rows) self.rssText.set(r.id, r.text);
+      },
+      async searchTexts(words) {
+        const want = words.map((w) => w.toLowerCase());
+        return [...self.rssText].filter(([, t]) => want.every((w) => t.toLowerCase().includes(w))).map(([id]) => id);
       },
     };
   }
@@ -607,7 +622,7 @@ class SqliteLinkStorage implements LinkStorage {
 }
 
 const FEED_COLUMNS = ['id', 'url', 'title', 'site_url', 'description', 'folder', 'last_fetched_at', 'last_error', 'created_at'] as const;
-const ITEM_COLUMNS = ['id', 'feed_id', 'guid', 'title', 'url', 'summary', 'author', 'published_at', 'image_url', 'read', 'starred', 'fetched_at', 'later'] as const;
+const ITEM_COLUMNS = ['id', 'feed_id', 'guid', 'title', 'url', 'summary', 'author', 'published_at', 'image_url', 'read', 'starred', 'fetched_at', 'later', 'boards', 'note', 'highlights'] as const;
 
 /** The RSS tab's tables (migration 0005). */
 class SqliteRssStorage implements RssStorage {
@@ -643,6 +658,9 @@ class SqliteRssStorage implements RssStorage {
         read: !!r.read,
         starred: !!r.starred,
         later: !!r.later,
+        boards: jsonList<string>(r.boards),
+        note: r.note ?? '',
+        highlights: jsonList<string>(r.highlights),
         fetchedAt: r.fetched_at,
       })),
     };
@@ -661,6 +679,7 @@ class SqliteRssStorage implements RssStorage {
   async deleteFeeds(ids: string[]) {
     for (const batch of chunk(ids, 400)) {
       const ph = batch.map((_, i) => `$${i + 1}`).join(', ');
+      await this.db.execute(`DELETE FROM rss_text WHERE item_id IN (SELECT id FROM rss_items WHERE feed_id IN (${ph}))`, batch);
       await this.db.execute(`DELETE FROM rss_items WHERE feed_id IN (${ph})`, batch);
       await this.db.execute(`DELETE FROM rss_feeds WHERE id IN (${ph})`, batch);
     }
@@ -668,19 +687,39 @@ class SqliteRssStorage implements RssStorage {
 
   async saveItems(items: RssItem[]) {
     const updates = ITEM_COLUMNS.filter((c) => c !== 'id' && c !== 'fetched_at').map((c) => `${c} = excluded.${c}`).join(', ');
-    // 60 rows × 13 columns stays under SQLite's 999-parameter limit.
+    // 60 rows × 16 columns stays under SQLite's 999-parameter limit.
     for (const batch of chunk(items, 60)) {
       await this.db.execute(
         `INSERT INTO rss_items (${ITEM_COLUMNS.join(', ')}) VALUES ${placeholders(batch.length, ITEM_COLUMNS.length)} ON CONFLICT(id) DO UPDATE SET ${updates}`,
-        batch.flatMap((i) => [i.id, i.feedId, i.guid, i.title, i.url, i.summary, i.author, i.publishedAt, i.imageUrl, i.read ? 1 : 0, i.starred ? 1 : 0, i.fetchedAt, i.later ? 1 : 0]),
+        batch.flatMap((i) => [i.id, i.feedId, i.guid, i.title, i.url, i.summary, i.author, i.publishedAt, i.imageUrl, i.read ? 1 : 0, i.starred ? 1 : 0, i.fetchedAt, i.later ? 1 : 0, JSON.stringify(i.boards ?? []), i.note ?? '', JSON.stringify(i.highlights ?? [])]),
       );
     }
   }
 
   async deleteItems(ids: string[]) {
     for (const batch of chunk(ids, 400)) {
-      await this.db.execute(`DELETE FROM rss_items WHERE id IN (${batch.map((_, i) => `$${i + 1}`).join(', ')})`, batch);
+      const ph = batch.map((_, i) => `$${i + 1}`).join(', ');
+      await this.db.execute(`DELETE FROM rss_text WHERE item_id IN (${ph})`, batch);
+      await this.db.execute(`DELETE FROM rss_items WHERE id IN (${ph})`, batch);
     }
+  }
+
+  async saveTexts(rows: { id: string; text: string }[]) {
+    for (const batch of chunk(rows.filter((r) => r.text), 200)) {
+      await this.db.execute(
+        `INSERT INTO rss_text (item_id, text) VALUES ${placeholders(batch.length, 2)} ON CONFLICT(item_id) DO UPDATE SET text = excluded.text`,
+        batch.flatMap((r) => [r.id, r.text]),
+      );
+    }
+  }
+
+  async searchTexts(words: string[]): Promise<string[]> {
+    if (!words.length) return [];
+    // '!' escapes LIKE's own wildcards in the words.
+    const like = (w: string) => `%${w.replace(/[!%_]/g, (c) => `!${c}`)}%`;
+    const where = words.map((_, i) => `text LIKE $${i + 1} ESCAPE '!'`).join(' AND ');
+    const rows = await this.db.select<Row[]>(`SELECT item_id FROM rss_text WHERE ${where} LIMIT 2000`, words.map(like));
+    return rows.map((r) => r.item_id);
   }
 }
 
@@ -902,3 +941,4 @@ class SqliteReadStorage implements ReadStorage {
     }
   }
 }
+

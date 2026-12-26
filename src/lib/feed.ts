@@ -9,7 +9,12 @@ export interface FeedItem {
   author: string;
   publishedAt: string | null;
   imageUrl: string;
+  /** The whole text the feed carries for the item, for full-text search. */
+  text: string;
 }
+
+/** Longest article text kept for search. */
+export const TEXT_LIMIT = 40_000;
 
 export interface ParsedFeed {
   title: string;
@@ -134,6 +139,7 @@ export function parseFeed(xml: string, feedUrl: string): ParsedFeed {
         author: plain(text(child(child(e, 'author') ?? '', 'name')), 100),
         publishedAt: date(text(child(e, 'published', 'updated'))),
         imageUrl: absolute(thumb, url) || firstImage(content || summary, url),
+        text: plain(content || summary, TEXT_LIMIT),
       };
     });
     return { title: plain(text(child(head, 'title')), 200), siteUrl, description: plain(text(child(head, 'subtitle')), 300), items };
@@ -156,6 +162,7 @@ export function parseFeed(xml: string, feedUrl: string): ParsedFeed {
         author: plain(text(child(it, 'dc:creator', 'author')), 100),
         publishedAt: date(text(child(it, 'pubDate', 'dc:date'))),
         imageUrl: absolute(media || enclosure, url) || firstImage(content || desc, url),
+        text: plain(content || desc, TEXT_LIMIT),
       };
     });
     return { title: plain(text(child(head, 'title')), 200), siteUrl, description: plain(text(child(head, 'description')), 300), items };

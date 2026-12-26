@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { extractArticle } from './reader';
+import { extractArticle, findRanges } from './reader';
 
 const para = (n: number) => `<p>Paragraph ${n} of the article, with enough words in it to read like real prose about feeds and readers and the web.</p>`;
 const PAGE = `<!doctype html><html><head><title>Big news | Example</title><meta property="og:site_name" content="Example News"></head>
@@ -38,5 +38,14 @@ describe('reader view', () => {
   it('gives up on pages without an article', () => {
     expect(extractArticle('<html><body><nav><a href="/">Home</a></nav></body></html>', 'https://example.com/')).toBeNull();
     expect(extractArticle('', 'https://example.com/')).toBeNull();
+  });
+
+  it('finds saved highlights across elements, ignoring spacing and case', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p>The quick <b>brown</b>\n   fox</p><p>jumps over</p>';
+    const [r] = findRanges(root, ['quick brown fox']);
+    expect(r.toString()).toBe('quick brown\n   fox');
+    expect(findRanges(root, ['FOX'])[0].toString()).toBe('fox');
+    expect(findRanges(root, ['not there'])).toEqual([]);
   });
 });

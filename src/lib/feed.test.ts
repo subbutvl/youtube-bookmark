@@ -101,6 +101,9 @@ describe('RssStore', () => {
     expect(existed).toBe(false);
     expect(feed).toMatchObject({ url: 'https://example.com/feed', title: 'Example & Co' });
     expect(store.unreadCount()).toBe(2);
+    // The feed's text is searchable, beyond the summary.
+    expect([...(await store.searchText(['WORLD']))]).toHaveLength(1);
+    expect((await store.searchText(['world', 'missing'])).size).toBe(0);
     const first = store.getSnapshot().items.find((i) => i.guid === 'id-1')!;
     await store.setRead([first.id], true);
     await store.setStarred(first.id, true);
@@ -115,6 +118,18 @@ describe('RssStore', () => {
     const kept = again.getSnapshot().items.find((i) => i.guid === 'id-1')!;
     expect(kept).toMatchObject({ read: true, starred: true, later: false });
     expect(again.getSnapshot().items.find((i) => i.id === second.id)).toMatchObject({ later: true });
+    // Boards, notes and highlights stay with the article and keep it from being cleared.
+    await again.setBoards(kept.id, ['Research', 'Research', ' AI ']);
+    await again.setNote(kept.id, 'Worth citing');
+    await again.addHighlight(kept.id, '  Hello\n world ');
+    let k = again.getSnapshot().items.find((i) => i.id === kept.id)!;
+    expect(k).toMatchObject({ boards: ['Research', 'AI'], note: 'Worth citing', highlights: ['Hello world'] });
+    await again.renameBoard('Research', 'Reading');
+    await again.removeHighlight(kept.id, 'Hello world');
+    k = again.getSnapshot().items.find((i) => i.id === kept.id)!;
+    expect(k).toMatchObject({ boards: ['Reading', 'AI'], highlights: [] });
+    await again.renameBoard('AI', '');
+    expect(again.getSnapshot().items.find((i) => i.id === kept.id)!.boards).toEqual(['Reading']);
     await again.markAllRead();
     expect(again.unreadCount()).toBe(0);
     await again.unfollow(feed.id);

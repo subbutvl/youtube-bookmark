@@ -27,6 +27,12 @@ export interface RssItem {
   starred: boolean;
   /** Saved for later; like starred articles, never cleared. */
   later: boolean;
+  /** Boards the article is on, by name. */
+  boards: string[];
+  /** The reader's own note. */
+  note: string;
+  /** Passages highlighted in the reader view, as their text. */
+  highlights: string[];
   fetchedAt: string;
 }
 
@@ -35,5 +41,8 @@ export interface RssLibrary {
   items: RssItem[];
 }
 
-/** Articles kept per feed; older read ones are dropped (starred and Read Later ones always stay). */
+/** Articles kept per feed; older ones are dropped, except those the reader kept (see `isKept`). */
 export const ITEMS_PER_FEED = 200;
+
+/** Starred, Read later, on a board, or with notes: never cleared from the feed. */
+export const isKept = (i: RssItem) => i.starred || !!i.later || !!i.boards?.length || !!i.note || !!i.highlights?.length;

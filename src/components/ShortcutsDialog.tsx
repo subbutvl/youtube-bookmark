@@ -21,6 +21,7 @@ export const SHORTCUTS: { keys: string[]; action: string }[] = [
   { keys: ['S'], action: 'Star (RSS)' },
   { keys: ['L'], action: 'Read later (RSS)' },
   { keys: ['V'], action: 'Open the article in your browser (RSS)' },
+  { keys: ['N'], action: 'Notes and highlights for the open article (RSS)' },
   { keys: ['Ctrl', 'D'], action: 'Light / dark mode' },
   { keys: ['Ctrl', 'Shift', 'C'], action: 'Comfortable / compact cards' },
   { keys: ['Ctrl', 'A'], action: 'Select everything shown' },

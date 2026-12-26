@@ -380,6 +380,12 @@ fn migrations() -> Vec<Migration> {
         description: "rss read later",
         sql: include_str!("../migrations/0010_rss_later.sql"),
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 11,
+        description: "rss boards, notes and full text",
+        sql: include_str!("../migrations/0011_rss_boards_notes.sql"),
+        kind: MigrationKind::Up,
     }]
 }
 

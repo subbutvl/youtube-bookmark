@@ -7,6 +7,8 @@ export interface ReaderArticle {
   siteName: string;
   /** Cleaned article HTML: no scripts, styles, frames or forms; links and images made absolute. */
   html: string;
+  /** The article as plain text, for search. */
+  text: string;
   /** Rough reading time in minutes. */
   minutes: number;
 }
@@ -42,12 +44,62 @@ export function extractArticle(pageHtml: string, pageUrl: string): ReaderArticle
   const box = doc.createElement('div');
   box.append(clean);
   const html = box.innerHTML;
-  const words = (parsed.textContent ?? '').trim().split(/\s+/).length;
+  const text = (parsed.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const words = text.split(' ').length;
   return {
     title: parsed.title?.trim() ?? '',
     byline: parsed.byline?.trim() ?? '',
     siteName: parsed.siteName?.trim() ?? '',
     html,
+    text,
     minutes: Math.max(1, Math.round(words / 230)),
   };
+}
+
+/** Text nodes under `root`, with where each starts in the root's text. */
+function textNodes(root: HTMLElement): { node: Text; start: number }[] {
+  const out: { node: Text; start: number }[] = [];
+  const walk = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let at = 0;
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    out.push({ node: n as Text, start: at });
+    at += (n as Text).data.length;
+  }
+  return out;
+}
+
+/**
+ * Ranges for each passage. Matching ignores differences in spacing, since a saved passage has
+ * its spaces tidied.
+ */
+export function findRanges(root: HTMLElement, passages: string[]): Range[] {
+  const nodes = textNodes(root);
+  const full = nodes.map((n) => n.node.data).join('');
+  // Collapse whitespace in the text, remembering where each kept character came from.
+  let flat = '';
+  const map: number[] = [];
+  for (let i = 0; i < full.length; i++) {
+    const ws = /\s/.test(full[i]);
+    if (ws && (flat.endsWith(' ') || !flat)) continue;
+    flat += ws ? ' ' : full[i];
+    map.push(i);
+  }
+  const lower = flat.toLowerCase();
+  const locate = (offset: number) => {
+    let lo = 0;
+    while (lo + 1 < nodes.length && nodes[lo + 1].start <= offset) lo++;
+    return { node: nodes[lo].node, offset: offset - nodes[lo].start };
+  };
+  const ranges: Range[] = [];
+  for (const p of passages) {
+    const at = lower.indexOf(p.toLowerCase());
+    if (at < 0 || !p) continue;
+    const a = locate(map[at]);
+    const b = locate(map[at + p.length - 1] + 1);
+    const r = root.ownerDocument.createRange();
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, Math.min(b.offset, b.node.data.length));
+    ranges.push(r);
+  }
+  return ranges;
 }
