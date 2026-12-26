@@ -1,5 +1,7 @@
 import { discoverFeeds, guessFeedUrls, looksLikeFeed, parseFeed, parseOpml, toOpml, type ParsedFeed } from './feed';
-import { ITEMS_PER_FEED, type RssFeed, type RssItem, type RssLibrary } from './rss-types';
+import { TEXT_LIMIT } from './feed';
+import { knownFeedFor } from './rss-filters';
+import { isKept, ITEMS_PER_FEED, type RssFeed, type RssItem, type RssLibrary } from './rss-types';
 import type { RssStorage } from './storage';
 
 /** Downloads a feed or page as text; injected so tests and the browser preview can stub it. */
@@ -33,6 +35,10 @@ export class RssStore {
   private listeners = new Set<() => void>();
   /** Feeds being refreshed right now. */
   refreshing = new Set<string>();
+  /** Called with the articles a refresh brought in (not those of a newly followed feed). */
+  onNewItems?: (items: RssItem[], feed: RssFeed) => void;
+  /** Articles whose feed text was stored this session; others get it on their next refresh. */
+  private indexed = new Set<string>();
 
   constructor(private readonly storage: RssStorage, private readonly fetchText: TextFetcher) {}
 
@@ -61,7 +67,8 @@ export class RssStore {
 
   /** Finds the feed behind a feed or site address and follows it. Returns the feed (an existing one if already followed). */
   async follow(input: string, folder = ''): Promise<{ feed: RssFeed; existed: boolean }> {
-    const url = normalizeInput(input);
+    // Subreddits and YouTube channels or playlists have feeds at known addresses.
+    const url = knownFeedFor(input) ?? normalizeInput(input);
     const known = this.lib.feeds.find((f) => sameUrl(f.url, url) || (f.siteUrl && sameUrl(f.siteUrl, url)));
     if (known) return { feed: known, existed: true };
     const { feedUrl, finalUrl, parsed } = await this.locate(url);
@@ -107,13 +114,14 @@ export class RssStore {
   }
 
   /** Adds new articles and updates changed ones, keeping read and starred marks. Returns how many were new. */
-  private async merge(feed: RssFeed, parsed: ParsedFeed): Promise<number> {
+  private async merge(feed: RssFeed, parsed: ParsedFeed): Promise<RssItem[]> {
     const mine = this.lib.items.filter((i) => i.feedId === feed.id);
     const byGuid = new Map(mine.map((i) => [i.guid, i]));
     const changed: RssItem[] = [];
-    let added = 0;
+    const texts: { id: string; text: string }[] = [];
+    const added: RssItem[] = [];
     const at = now();
-    for (const p of parsed.items) {
+    for (const { text, ...p } of parsed.items) {
       if (!p.guid || (!p.url && !p.title)) continue;
       const old = byGuid.get(p.guid);
       if (old) {
@@ -121,18 +129,25 @@ export class RssStore {
           const next = { ...old, title: p.title, summary: p.summary, url: p.url, imageUrl: p.imageUrl || old.imageUrl, author: p.author, publishedAt: p.publishedAt ?? old.publishedAt };
           byGuid.set(p.guid, next);
           changed.push(next);
+          if (text) texts.push({ id: old.id, text });
+        } else if (text && !this.indexed.has(old.id)) {
+          // Articles from before full-text search, or whose text was never stored, get it now.
+          texts.push({ id: old.id, text });
         }
         continue;
       }
-      const item: RssItem = { id: uid(), feedId: feed.id, ...p, read: false, starred: false, fetchedAt: at };
+      const item: RssItem = { id: uid(), feedId: feed.id, ...p, read: false, starred: false, later: false, boards: [], note: '', highlights: [], fetchedAt: at };
       byGuid.set(p.guid, item);
       changed.push(item);
-      added++;
+      if (text) texts.push({ id: item.id, text });
+      added.push(item);
     }
     if (changed.length) await this.storage.saveItems(changed);
-    // Keep the newest articles; starred ones always stay.
+    if (texts.length) await this.storage.saveTexts(texts);
+    for (const t of texts) this.indexed.add(t.id);
+    // Keep the newest articles; starred, saved and annotated ones always stay.
     const all = [...byGuid.values()].sort((a, b) => (b.publishedAt ?? b.fetchedAt).localeCompare(a.publishedAt ?? a.fetchedAt));
-    const drop = all.slice(ITEMS_PER_FEED).filter((i) => !i.starred).map((i) => i.id);
+    const drop = all.slice(ITEMS_PER_FEED).filter((i) => !isKept(i)).map((i) => i.id);
     if (drop.length) await this.storage.deleteItems(drop);
     const dropped = new Set(drop);
     this.lib.items = [...this.lib.items.filter((i) => i.feedId !== feed.id), ...all.filter((i) => !dropped.has(i.id))];
@@ -150,7 +165,9 @@ export class RssStore {
     try {
       const res = await this.fetchText(feed.url);
       const parsed = parseFeed(res.body, res.finalUrl || feed.url);
-      added = await this.merge(feed, parsed);
+      const fresh = await this.merge(feed, parsed);
+      added = fresh.length;
+      if (fresh.length) this.onNewItems?.(fresh, feed);
       next = { ...feed, siteUrl: feed.siteUrl || parsed.siteUrl, description: feed.description || parsed.description, lastFetchedAt: now(), lastError: null };
     } catch (e) {
       next = { ...feed, lastFetchedAt: now(), lastError: e instanceof Error ? e.message : String(e) };
@@ -201,6 +218,47 @@ export class RssStore {
 
   setStarred(id: string, starred: boolean) {
     return this.patchItems([id], (i) => (i.starred === starred ? null : { ...i, starred }));
+  }
+
+  setLater(id: string, later: boolean) {
+    return this.patchItems([id], (i) => (!!i.later === later ? null : { ...i, later }));
+  }
+
+  /** Puts the article on exactly these boards. */
+  setBoards(id: string, boards: string[]) {
+    const next = [...new Set(boards.map((b) => b.trim()).filter(Boolean))];
+    return this.patchItems([id], (i) => (JSON.stringify(i.boards ?? []) === JSON.stringify(next) ? null : { ...i, boards: next }));
+  }
+
+  /** Renames a board on every article, or takes it off them when `to` is empty. */
+  renameBoard(from: string, to: string) {
+    const name = to.trim();
+    const ids = this.lib.items.filter((i) => i.boards?.includes(from)).map((i) => i.id);
+    return this.patchItems(ids, (i) => ({ ...i, boards: [...new Set((i.boards ?? []).flatMap((b) => (b === from ? (name ? [name] : []) : [b])))] }));
+  }
+
+  setNote(id: string, note: string) {
+    return this.patchItems([id], (i) => ((i.note ?? '') === note ? null : { ...i, note }));
+  }
+
+  addHighlight(id: string, passage: string) {
+    const text = passage.replace(/\s+/g, ' ').trim();
+    if (!text) return Promise.resolve();
+    return this.patchItems([id], (i) => ((i.highlights ?? []).includes(text) ? null : { ...i, highlights: [...(i.highlights ?? []), text] }));
+  }
+
+  removeHighlight(id: string, passage: string) {
+    return this.patchItems([id], (i) => ({ ...i, highlights: (i.highlights ?? []).filter((h) => h !== passage) }));
+  }
+
+  /** Keeps the text the reader view found, so search covers the whole article. */
+  saveText(id: string, text: string) {
+    return this.storage.saveTexts([{ id, text: text.slice(0, TEXT_LIMIT) }]);
+  }
+
+  /** Articles whose full text has every word. */
+  async searchText(words: string[]): Promise<Set<string>> {
+    return new Set(words.length ? await this.storage.searchTexts(words) : []);
   }
 
   async updateFeed(id: string, patch: Partial<Pick<RssFeed, 'title' | 'folder'>>) {

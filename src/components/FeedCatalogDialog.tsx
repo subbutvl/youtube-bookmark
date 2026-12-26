@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FEED_CATALOG, type CatalogFeed } from '../lib/feed-catalog';
+import { googleNewsFeed, redditFeed } from '../lib/rss-filters';
 import { isTauri } from '../lib/storage';
 import { errorText, useRss, useRssStore, useToast } from '../state';
 import { Dialog } from './Dialog';
@@ -37,10 +38,45 @@ export function FeedCatalogDialog({ onClose, onFollowed }: { onClose: () => void
     toast({ text: `Following ${ok} feed${ok === 1 ? '' : 's'} in ${category}${ok < todo.length ? `; ${todo.length - ok} couldn’t be read` : ''}.` });
   };
 
+  const [news, setNews] = useState('');
+  const [sub, setSub] = useState('');
+  const [topicBusy, setTopicBusy] = useState('');
+  const followTopic = async (kind: 'news' | 'reddit') => {
+    const url = kind === 'news' ? (news.trim() ? googleNewsFeed(news) : null) : redditFeed(sub.replace(/^\/?r\//i, ''));
+    if (!url) return toast({ text: kind === 'news' ? 'Type a topic to search the news for.' : 'Type a subreddit name, like r/selfhosted.' });
+    const category = kind === 'news' ? 'Google News' : 'Reddit';
+    setTopicBusy(kind);
+    try {
+      const { feed, existed } = await store.follow(url, category);
+      onFollowed(category);
+      toast({ text: existed ? `You already follow ${feed.title}.` : `Following ${feed.title} in ${category}.` });
+      if (kind === 'news') setNews('');
+      else setSub('');
+    } catch (e) {
+      toast({ text: errorText(e) });
+    } finally {
+      setTopicBusy('');
+    }
+  };
+
   return (
     <Dialog title="Discover feeds" onClose={onClose} variant="wide" footer={<button type="button" className="btn" onClick={onClose}>Done</button>}>
       <div className="dialog-body" style={{ gap: 18 }}>
         {!isTauri() && <span className="hint">Feeds are read in the desktop app only.</span>}
+        <section className="catalog-cat">
+          <div className="catalog-head">
+            <h3>Follow a topic</h3>
+          </div>
+          <span className="hint">Any news search or subreddit becomes a feed. YouTube channel and playlist links work in the box at the top too.</span>
+          <div className="topic-row">
+            <input className="input" placeholder="News about… e.g. Tauri, ISRO, Kerala rains" aria-label="Google News search" value={news} onChange={(e) => setNews(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void followTopic('news')} />
+            <button type="button" className="btn" disabled={!isTauri() || topicBusy === 'news'} onClick={() => void followTopic('news')}>{topicBusy === 'news' ? 'Adding…' : 'Follow Google News search'}</button>
+          </div>
+          <div className="topic-row">
+            <input className="input" placeholder="Subreddit, e.g. r/selfhosted" aria-label="Subreddit" value={sub} onChange={(e) => setSub(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void followTopic('reddit')} />
+            <button type="button" className="btn" disabled={!isTauri() || topicBusy === 'reddit'} onClick={() => void followTopic('reddit')}>{topicBusy === 'reddit' ? 'Adding…' : 'Follow subreddit'}</button>
+          </div>
+        </section>
         {FEED_CATALOG.map(({ category, feeds }) => {
           const left = feeds.filter((f) => !store.isFollowing(f.url)).length;
           return (

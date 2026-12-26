@@ -47,3 +47,5 @@ export const IconList = (p: P) => <Svg {...p}><path d="M9 6h11M9 12h11M9 18h11M4
 export const IconStar = (p: P) => <Svg {...p}><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" /></Svg>;
 export const IconCheck = (p: P) => <Svg {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>;
 export const IconRss = (p: P) => <Svg {...p}><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" /><circle cx="6" cy="18" r="1.5" fill="currentColor" /></Svg>;
+export const IconClock = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>;
+export const IconReader = (p: P) => <Svg {...p}><path d="M4 5h16M4 10h16M4 15h10M4 20h7" /></Svg>;

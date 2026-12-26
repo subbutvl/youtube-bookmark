@@ -1,6 +1,11 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Header } from './components/Header';
-import { IconEdit, IconExternal, IconLink, IconRefresh, IconRss, IconSearch, IconStar, IconTrash } from './components/Icons';
+import { IconBookmark, IconClock, IconEdit, IconFilter, IconExternal, IconGrid, IconLink, IconList, IconReader, IconRefresh, IconRss, IconSearch, IconStar, IconSun, IconTrash } from './components/Icons';
+import { ReaderView } from './components/ReaderView';
+import { BoardMenu } from './components/BoardMenu';
+import { NotesPanel } from './components/NotesPanel';
+import { FiltersDialog } from './components/FiltersDialog';
+import { duplicateIds, isMuted, priorityRule, readFilters, type RssFilterPrefs } from './lib/rss-filters';
 import { FeedCatalogDialog } from './components/FeedCatalogDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
@@ -14,9 +19,22 @@ import { isTauri } from './lib/storage';
 import { fold } from './lib/view';
 import { errorText, useLinkStore, usePref, useRss, useRssStore, useToast, type Density, type Shell } from './state';
 
-/** All, Starred, a feed's id, or a category as `cat:<name>` ('cat:' is Uncategorized). */
-type Scope = 'all' | 'starred' | string;
+/**
+ * All, Today, Read later, Starred, Notes, a feed's id, a category as `cat:<name>` ('cat:' is
+ * Uncategorized), or a board as `board:<name>`.
+ */
+type Scope = 'all' | 'today' | 'priority' | 'later' | 'starred' | 'notes' | string;
 const catScope = (name: string) => `cat:${name}`;
+const boardScope = (name: string) => `board:${name}`;
+const BUILT_IN = new Set(['all', 'today', 'priority', 'later', 'starred', 'notes']);
+/** Lists that show every article in them, read or not. */
+const isSaved = (scope: string) => scope === 'later' || scope === 'starred' || scope === 'notes' || scope.startsWith('board:');
+const hasNotes = (i: RssItem) => !!i.note || !!i.highlights?.length;
+const DAY = 24 * 60 * 60 * 1000;
+const isRecent = (i: RssItem, now: number) => now - Date.parse(i.publishedAt ?? i.fetchedAt) < DAY;
+
+type Layout = 'magazine' | 'titles' | 'cards';
+type ReaderSize = 'small' | 'medium' | 'large';
 
 function readList(json: string): string[] {
   try {
@@ -113,8 +131,25 @@ export function RssView({ shell }: { shell: Shell }) {
   const [settings, setSettings] = useState(false);
   const [density, setDensity] = usePref<Density>('density', 'comfortable');
   const [catPref, setCatPref] = usePref<string>('rss-categories', JSON.stringify(STARTER_CATEGORIES));
+  const [boardPref, setBoardPref] = usePref<string>('rss-boards', '[]');
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [filtersRaw, setFiltersRaw] = usePref<string>('rss-filters', '');
+  const filters = useMemo(() => readFilters(filtersRaw || null), [filtersRaw]);
+  const setFilters = (f: RssFilterPrefs) => setFiltersRaw(JSON.stringify(f));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [showMuted, setShowMuted] = useState(false);
   const [addToPref, setAddToPref] = usePref<string>('rss-add-to', '');
   const [limit, setLimit] = useState(PAGE);
+  const [layout, setLayout] = usePref<Layout>('rss-layout', 'magazine');
+  const [openAs, setOpenAs] = usePref<'reader' | 'web'>('rss-open-as', 'reader');
+  const [readerSize, setReaderSize] = usePref<ReaderSize>('rss-reader-size', 'medium');
+  const [scrollRead, setScrollRead] = usePref<'on' | 'off'>('rss-scroll-read', 'off');
+  // "Today" is the last 24 hours; checked again every few minutes while the tab is open.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 5 * 60_000);
+    return () => window.clearInterval(t);
+  }, []);
   // Articles read since the list was opened stay in an Unread list until the feed changes.
   const [keep, setKeep] = useState<Set<string>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
@@ -134,11 +169,60 @@ export function RssView({ shell }: { shell: Shell }) {
   }, [lib.items]);
   const totalUnread = [...unreadBy.values()].reduce((a, b) => a + b, 0);
   const starred = lib.items.filter((i) => i.starred).length;
+  const laterCount = lib.items.filter((i) => i.later).length;
+  const todayUnread = useMemo(() => lib.items.filter((i) => !i.read && isRecent(i, now)).length, [lib.items, now]);
+  const notesCount = lib.items.filter(hasNotes).length;
+  const hasPriority = filters.rules.some((r) => r.kind === 'priority');
+  // Each article's priority word, and whether a mute word hides it.
+  const marks = useMemo(() => {
+    const prio = new Map<string, string>();
+    const muted = new Set<string>();
+    if (!filters.rules.length) return { prio, muted };
+    for (const i of lib.items) {
+      if (isMuted(filters.rules, i)) muted.add(i.id);
+      else {
+        const r = priorityRule(filters.rules, i);
+        if (r) prio.set(i.id, r.text);
+      }
+    }
+    return { prio, muted };
+  }, [lib.items, filters.rules]);
+  const priorityUnread = useMemo(() => lib.items.filter((i) => !i.read && marks.prio.has(i.id)).length, [lib.items, marks]);
   const category = scope.startsWith('cat:') ? scope.slice(4) : null;
-  const feed = scope !== 'all' && scope !== 'starred' && category === null ? feedById.get(scope) : undefined;
+  const board = scope.startsWith('board:') ? scope.slice(6) : null;
+  const feed = !BUILT_IN.has(scope) && category === null && board === null ? feedById.get(scope) : undefined;
   useEffect(() => {
-    if (scope !== 'all' && scope !== 'starred' && category === null && !feedById.has(scope)) setScope('all');
-  }, [scope, category, feedById]);
+    if (!BUILT_IN.has(scope) && category === null && board === null && !feedById.has(scope)) setScope('all');
+  }, [scope, category, board, feedById]);
+
+  const boards = useMemo(() => {
+    const names = new Set([...readList(boardPref), ...lib.items.flatMap((i) => i.boards ?? [])]);
+    return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  }, [boardPref, lib.items]);
+  const boardCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const i of lib.items) for (const b of i.boards ?? []) m.set(b, (m.get(b) ?? 0) + 1);
+    return m;
+  }, [lib.items]);
+  const setItemBoards = (i: RssItem, next: string[]) => {
+    const known = new Set(readList(boardPref));
+    const added = next.filter((b) => !known.has(b));
+    if (added.length) setBoardPref(JSON.stringify([...known, ...added]));
+    const joined = next.filter((b) => !(i.boards ?? []).includes(b));
+    void store.setBoards(i.id, next).then(() => joined.length && toast({ text: `Saved to ${joined.join(', ')}.` }));
+  };
+
+  // Full-text search: articles whose stored text matches, beyond titles and summaries.
+  const [fullText, setFullText] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const words = deferredQuery.trim().split(/\s+/).filter((w) => w.length > 1);
+    if (!words.length) return setFullText(new Set());
+    let live = true;
+    void store.searchText(words).then((ids) => live && setFullText(ids)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [deferredQuery, store]);
 
   const categories = useMemo(() => {
     const names = new Set([...readList(catPref), ...lib.feeds.map((f) => f.folder).filter(Boolean)]);
@@ -168,24 +252,44 @@ export function RssView({ shell }: { shell: Shell }) {
     return [...m.entries()].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
   }, [lib.feeds]);
 
-  const items = useMemo(() => {
+  const { items, mutedCount } = useMemo(() => {
     const words = fold(deferredQuery).split(/\s+/).filter(Boolean);
-    return lib.items
+    let mutedCount = 0;
+    const list = lib.items
       .filter((i) => {
-        if (scope === 'starred') {
+        if (scope === 'priority') {
+          if (!marks.prio.has(i.id)) return false;
+        } else if (scope === 'starred') {
           if (!i.starred) return false;
+        } else if (scope === 'later') {
+          if (!i.later) return false;
+        } else if (scope === 'today') {
+          if (!isRecent(i, now)) return false;
+        } else if (scope === 'notes') {
+          if (!hasNotes(i)) return false;
+        } else if (board !== null) {
+          if (!i.boards?.includes(board)) return false;
         } else if (category !== null) {
           if ((feedById.get(i.feedId)?.folder ?? '') !== category) return false;
         } else if (scope !== 'all' && i.feedId !== scope) return false;
-        if (show === 'unread' && scope !== 'starred' && i.read && !keep.has(i.id)) return false;
-        if (words.length) {
-          const hay = fold(`${i.title} ${i.summary} ${i.author} ${feedById.get(i.feedId)?.title ?? ''}`);
+        if (show === 'unread' && !isSaved(scope) && i.read && !keep.has(i.id)) return false;
+        if (words.length && !fullText.has(i.id)) {
+          const hay = fold(`${i.title} ${i.summary} ${i.author} ${feedById.get(i.feedId)?.title ?? ''} ${i.note ?? ''} ${(i.highlights ?? []).join(' ')}`);
           if (!words.every((w) => hay.includes(w))) return false;
+        }
+        // Muted articles stay out of feed lists, but not out of lists the reader made.
+        if (marks.muted.has(i.id) && !isSaved(scope)) {
+          mutedCount++;
+          if (!showMuted) return false;
         }
         return true;
       })
       .sort((a, b) => (b.publishedAt ?? b.fetchedAt).localeCompare(a.publishedAt ?? a.fetchedAt));
-  }, [lib.items, scope, category, show, keep, deferredQuery, feedById]);
+    if (!filters.hideDuplicates || isSaved(scope)) return { items: list, mutedCount };
+    // The oldest copy of a story is the one kept, so its read mark holds when others arrive.
+    const dupes = duplicateIds([...list].reverse());
+    return { items: list.filter((i) => !dupes.has(i.id)), mutedCount };
+  }, [lib.items, scope, category, board, show, keep, deferredQuery, feedById, now, fullText, marks, showMuted, filters.hideDuplicates]);
 
   const opened = openId ? lib.items.find((i) => i.id === openId) : undefined;
 
@@ -199,6 +303,41 @@ export function RssView({ shell }: { shell: Shell }) {
     },
     [store],
   );
+
+  const toggleLater = (i: RssItem) => {
+    void store.setLater(i.id, !i.later).then(() => toast({ text: i.later ? 'Removed from Read later.' : 'Saved to Read later.' }));
+  };
+
+  const openInBrowser = (i: RssItem) => {
+    if (!i.url) return;
+    void openExternal(i.url);
+    setKeep((k) => new Set(k).add(i.id));
+    void store.setRead([i.id], true);
+  };
+
+  // Mark as read on scroll: an unread article is read once it scrolls off the top of the list.
+  useEffect(() => {
+    const list = listRef.current;
+    const root = list?.closest('.main');
+    if (scrollRead !== 'on' || !list || !root) return;
+    const unread = new Set(items.filter((i) => !i.read).map((i) => i.id));
+    const io = new IntersectionObserver(
+      (entries) => {
+        const top = root.getBoundingClientRect().top;
+        const ids = entries
+          .filter((e) => !e.isIntersecting && e.boundingClientRect.bottom <= top)
+          .map((e) => (e.target as HTMLElement).dataset.id!)
+          .filter((id) => unread.has(id));
+        if (!ids.length) return;
+        for (const id of ids) unread.delete(id);
+        setKeep((k) => new Set([...k, ...ids]));
+        void store.setRead(ids, true);
+      },
+      { root },
+    );
+    for (const el of list.querySelectorAll<HTMLElement>('article[data-id]')) io.observe(el);
+    return () => io.disconnect();
+  }, [scrollRead, items, limit, layout, store]);
 
   const toggleRead = (i: RssItem) => {
     setKeep((k) => new Set(k).add(i.id));
@@ -261,7 +400,7 @@ export function RssView({ shell }: { shell: Shell }) {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (help || catalog || settings || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (help || catalog || settings || filtersOpen || e.ctrlKey || e.metaKey || e.altKey) return;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
       if (e.key === 'Enter' && t?.tagName === 'BUTTON') return;
       const at = items.findIndex((i) => i.id === cursor);
@@ -277,7 +416,13 @@ export function RssView({ shell }: { shell: Shell }) {
       else if (e.key === 'k') move(at < 0 ? 1 : -1);
       else if ((e.key === 'Enter' || e.key === 'o') && cur && !opened) open(cur);
       else if (e.key === 'm' && cur) toggleRead(cur);
-      else if (e.key === 's' && cur) void store.setStarred(cur.id, !cur.starred);
+      else if (e.key === 's' && (opened ?? cur)) void store.setStarred((opened ?? cur)!.id, !(opened ?? cur)!.starred);
+      else if (e.key === 'l' && (opened ?? cur)) toggleLater((opened ?? cur)!);
+      else if (e.key === 'v' && (opened ?? cur)) openInBrowser((opened ?? cur)!);
+      else if (e.key === 'n' && opened) {
+        setOpenAs('reader');
+        setNotesOpen((o) => !o);
+      }
       else if (e.key === 'r' && !opened) void refresh();
       else if (e.key === '?') setHelp(true);
       else if (e.key === '/') document.getElementById('rss-search')?.focus();
@@ -289,7 +434,8 @@ export function RssView({ shell }: { shell: Shell }) {
   });
 
   const busy = store.refreshing.size > 0;
-  const heading = scope === 'all' ? 'All feeds' : scope === 'starred' ? 'Starred' : category !== null ? category || 'Uncategorized' : feed?.title ?? '';
+  const heading =
+    scope === 'all' ? 'All feeds' : scope === 'today' ? 'Today' : scope === 'priority' ? 'Priority' : scope === 'later' ? 'Read later' : scope === 'starred' ? 'Starred' : scope === 'notes' ? 'Notes and highlights' : board !== null ? board : category !== null ? category || 'Uncategorized' : feed?.title ?? '';
   const unreadIn = (folder: string) => lib.feeds.reduce((n, f) => n + (f.folder === folder ? unreadBy.get(f.id) ?? 0 : 0), 0);
   const navItem = (key: string, label: React.ReactNode, count: number, extra?: React.ReactNode) => (
     <button type="button" key={key} className="nav-item" aria-pressed={scope === key} onClick={() => setScope(key)}>
@@ -315,8 +461,18 @@ export function RssView({ shell }: { shell: Shell }) {
         <nav className="sidebar" aria-label="Feeds">
           <div className="nav-group">
             {navItem('all', 'All feeds', totalUnread)}
+            {navItem('today', <><IconSun size={14} />Today</>, todayUnread)}
+            {hasPriority && navItem('priority', <><span className="prio-dot" aria-hidden="true" />Priority</>, priorityUnread)}
+            {navItem('later', <><IconClock size={14} />Read later</>, laterCount)}
             {navItem('starred', <><IconStar size={14} />Starred</>, starred)}
+            {navItem('notes', <><IconEdit size={14} />Notes</>, notesCount)}
           </div>
+          {boards.length > 0 && (
+            <div className="nav-group">
+              <div className="nav-heading">Boards</div>
+              {boards.map((b) => navItem(boardScope(b), <><IconBookmark size={14} /><span className="ellipsis">{b}</span></>, boardCounts.get(b) ?? 0))}
+            </div>
+          )}
           {folders.map(([folder, feeds]) => (
             <div className="nav-group" key={folder || '-'}>
               {navItem(catScope(folder), <b className="ellipsis">{folder || 'Uncategorized'}</b>, unreadIn(folder))}
@@ -340,18 +496,21 @@ export function RssView({ shell }: { shell: Shell }) {
           <div className="rss-head">
             <div className="rss-title">
               {feed && <FeedIcon feed={feed} size={22} />}
-              {(feed || category) && renaming !== null ? (
+              {(feed || category || board) && renaming !== null ? (
                 <input
                   className="input"
                   autoFocus
-                  aria-label={feed ? 'Feed name' : 'Category name'}
+                  aria-label={feed ? 'Feed name' : board !== null ? 'Board name' : 'Category name'}
                   value={renaming}
                   onChange={(e) => setRenaming(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && renaming.trim()) {
                       const to = renaming.trim();
                       if (feed) void store.updateFeed(feed.id, { title: to });
-                      else if (category && to !== category) {
+                      else if (board !== null && to !== board) {
+                        setBoardPref(JSON.stringify([...readList(boardPref).filter((b) => b !== board), to]));
+                        void store.renameBoard(board, to).then(() => setScope(boardScope(to)));
+                      } else if (category && to !== category) {
                         setCatPref(JSON.stringify([...readList(catPref).filter((c) => c !== category), to]));
                         void store.renameCategory(category, to).then(() => setScope(catScope(to)));
                       }
@@ -371,6 +530,24 @@ export function RssView({ shell }: { shell: Shell }) {
                 <button type="button" className="btn-link hint" onClick={() => void openExternal(feed.siteUrl || feed.url)}>{hostOf(feed.siteUrl || feed.url)}</button>
               )}
             </div>
+            {board !== null && (
+              <div className="rss-cat-row">
+                <button type="button" className="btn btn-sm" onClick={() => setRenaming(board)}><IconEdit size={13} />Rename board</button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() =>
+                    void store.renameBoard(board, '').then(() => {
+                      setBoardPref(JSON.stringify(readList(boardPref).filter((b) => b !== board)));
+                      setScope('all');
+                      toast({ text: `Deleted the ${board} board. Its articles are still in their feeds.` });
+                    })
+                  }
+                >
+                  <IconTrash size={13} />Delete board
+                </button>
+              </div>
+            )}
             {(feed || category !== null) && (
               <div className="rss-cat-row">
                 {feed && (
@@ -389,6 +566,10 @@ export function RssView({ shell }: { shell: Shell }) {
             )}
             {feed?.lastError && <div className="error" role="status">The last refresh failed: {feed.lastError}</div>}
             {feed?.description && <div className="hint">{feed.description}</div>}
+            {scope === 'today' && <div className="hint">Articles from the last 24 hours, across every feed.</div>}
+            {scope === 'priority' && <div className="hint">Articles with one of your priority words. Change them under Filters.</div>}
+            {scope === 'notes' && <div className="hint">Articles you wrote a note on or highlighted in the reader view.</div>}
+            {scope === 'later' && <div className="hint">Articles you saved to read later. They stay until you take them out, even after they leave the feed.</div>}
           </div>
 
           <div className="toolbar">
@@ -397,13 +578,13 @@ export function RssView({ shell }: { shell: Shell }) {
               <label htmlFor="rss-search" className="sr-only">Search articles</label>
               <input id="rss-search" className="input" type="search" placeholder="Search articles" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
-            {!feed && (
+            {!feed && (scope === 'all' || category !== null) && (
               <label className="field-inline" title="Feeds you add from the box at the top go here">
                 New feeds go to
                 <CategoryPicker label="Category for new feeds" value={addTo} categories={categories} onChange={pickAddTo} />
               </label>
             )}
-            {scope !== 'starred' && (
+            {!isSaved(scope) && (
               <div className="seg" role="group" aria-label="Show">
                 <button type="button" aria-pressed={show === 'unread'} onClick={() => setShow('unread')}>Unread</button>
                 <button type="button" aria-pressed={show === 'all'} onClick={() => setShow('all')}>All</button>
@@ -426,6 +607,17 @@ export function RssView({ shell }: { shell: Shell }) {
                 </button>
               </>
             )}
+            <div className="seg" role="group" aria-label="Layout">
+              <button type="button" aria-pressed={layout === 'titles'} title="Titles only" aria-label="Titles only" onClick={() => setLayout('titles')}><IconList size={14} /></button>
+              <button type="button" aria-pressed={layout === 'magazine'} title="Magazine" aria-label="Magazine" onClick={() => setLayout('magazine')}><IconReader size={14} /></button>
+              <button type="button" aria-pressed={layout === 'cards'} title="Cards" aria-label="Cards" onClick={() => setLayout('cards')}><IconGrid size={14} /></button>
+            </div>
+            <button type="button" className="btn" onClick={() => setFiltersOpen(true)} title="Mute and priority words, duplicates, notifications"><IconFilter size={14} />Filters</button>
+            {mutedCount > 0 && (
+              <button type="button" className="btn-link hint" onClick={() => setShowMuted((m) => !m)}>
+                {showMuted ? 'Hide muted' : `${mutedCount.toLocaleString()} muted`}
+              </button>
+            )}
             <span className="result-count">{items.length.toLocaleString()} article{items.length === 1 ? '' : 's'}</span>
           </div>
 
@@ -439,12 +631,12 @@ export function RssView({ shell }: { shell: Shell }) {
             </div>
           ) : !items.length ? (
             <div className="empty">
-              <h2>{query ? 'No articles match' : scope === 'starred' ? 'Nothing starred yet' : show === 'unread' ? 'All caught up' : 'No articles yet'}</h2>
-              <span>{scope === 'starred' ? 'Star an article to keep it here; starred articles are never cleared.' : show === 'unread' && !query ? 'Every article here is read.' : ''}</span>
-              {show === 'unread' && !query && scope !== 'starred' && <button type="button" className="btn" onClick={() => setShow('all')}>Show all articles</button>}
+              <h2>{query ? 'No articles match' : scope === 'starred' ? 'Nothing starred yet' : scope === 'later' ? 'Nothing saved for later' : scope === 'notes' ? 'No notes yet' : board !== null ? 'This board is empty' : show === 'unread' ? 'All caught up' : scope === 'today' ? 'Nothing new today' : 'No articles yet'}</h2>
+              <span>{scope === 'starred' ? 'Star an article to keep it here; starred articles are never cleared.' : scope === 'later' ? 'Click the clock on an article, or press L, to save it here.' : scope === 'notes' ? 'Open an article in the reader view and click Notes, or select text and click Highlight.' : board !== null ? 'Use the bookmark button on an article to put it on this board.' : show === 'unread' && !query ? 'Every article here is read.' : ''}</span>
+              {show === 'unread' && !query && !isSaved(scope) && <button type="button" className="btn" onClick={() => setShow('all')}>Show all articles</button>}
             </div>
           ) : (
-            <div className="rss-list" ref={listRef}>
+            <div className={`rss-list layout-${layout}`} ref={listRef}>
               {items.slice(0, limit).map((i) => {
                 const f = feedById.get(i.feedId);
                 return (
@@ -456,17 +648,22 @@ export function RssView({ shell }: { shell: Shell }) {
                           {f && scope !== f.id && <><FeedIcon feed={f} size={14} /><b>{f.title}</b> · </>}
                           {ago(i.publishedAt ?? i.fetchedAt)}
                           {i.author && ` · ${i.author}`}
+                          {marks.prio.has(i.id) && <span className="prio-chip" title="Matches a priority word">{marks.prio.get(i.id)}</span>}
+                          {marks.muted.has(i.id) && <span className="hint"> · muted</span>}
+                          {hasNotes(i) && <span className="note-badge" title="Has notes or highlights"><IconEdit size={11} /></span>}
                         </span>
                         <span className="rss-item-title">{i.title || '(untitled)'}</span>
-                        {i.summary && <span className="rss-summary">{i.summary}</span>}
+                        {i.summary && layout !== 'titles' && <span className="rss-summary">{i.summary}</span>}
                       </span>
-                      {i.imageUrl && <img className="rss-thumb" src={i.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} />}
+                      {i.imageUrl && layout !== 'titles' && <img className="rss-thumb" src={i.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} />}
                     </button>
                     <div className="rss-actions">
                       <button type="button" className="icon-btn sm" aria-pressed={i.starred} aria-label={i.starred ? 'Unstar' : 'Star'} title={i.starred ? 'Unstar (S)' : 'Star (S)'} onClick={() => void store.setStarred(i.id, !i.starred)}><IconStar size={14} fill={i.starred ? 'currentColor' : 'none'} /></button>
+                      <BoardMenu variant="icon" boards={boards} selected={i.boards ?? []} onChange={(next) => setItemBoards(i, next)} />
+                      <button type="button" className="icon-btn sm later-btn" aria-pressed={!!i.later} aria-label={i.later ? 'Remove from Read later' : 'Read later'} title={i.later ? 'Remove from Read later (L)' : 'Read later (L)'} onClick={() => toggleLater(i)}><IconClock size={14} /></button>
                       <button type="button" className="icon-btn sm" aria-label={i.read ? 'Mark unread' : 'Mark read'} title={i.read ? 'Mark unread (M)' : 'Mark read (M)'} onClick={() => toggleRead(i)}><span className={`dot-toggle${i.read ? '' : ' on'}`} /></button>
                       <button type="button" className="icon-btn sm" aria-label="Save to Links" title="Save to Links" disabled={!i.url} onClick={() => void saveToLinks(i)}><IconLink size={14} /></button>
-                      <button type="button" className="icon-btn sm" aria-label="Open in browser" title="Open in browser" disabled={!i.url} onClick={() => { void openExternal(i.url); void store.setRead([i.id], true); }}><IconExternal size={14} /></button>
+                      <button type="button" className="icon-btn sm" aria-label="Open in browser" title="Open in browser (V)" disabled={!i.url} onClick={() => openInBrowser(i)}><IconExternal size={14} /></button>
                     </div>
                   </article>
                 );
@@ -483,14 +680,57 @@ export function RssView({ shell }: { shell: Shell }) {
           title={opened.title || opened.url}
           icon={feedById.get(opened.feedId) && <FeedIcon feed={feedById.get(opened.feedId)!} size={22} />}
           onClose={() => setOpenId(null)}
+          body={
+            openAs === 'reader' ? (
+              <div className="reader-split">
+                <ReaderView
+                  url={opened.url}
+                  title={opened.title}
+                  summary={opened.summary}
+                  size={readerSize}
+                  highlights={opened.highlights ?? []}
+                  onHighlight={(t) => void store.addHighlight(opened.id, t).then(() => setNotesOpen(true))}
+                  onText={(t) => void store.saveText(opened.id, t).catch(() => {})}
+                  onWebPage={() => setOpenAs('web')}
+                />
+                {notesOpen && (
+                  <NotesPanel
+                    key={opened.id}
+                    note={opened.note ?? ''}
+                    highlights={opened.highlights ?? []}
+                    onNote={(t) => void store.setNote(opened.id, t)}
+                    onRemoveHighlight={(h) => void store.removeHighlight(opened.id, h)}
+                    onClose={() => setNotesOpen(false)}
+                  />
+                )}
+              </div>
+            ) : undefined
+          }
           extras={
             <>
+              <div className="seg" role="group" aria-label="Show the article as">
+                <button type="button" aria-pressed={openAs === 'reader'} onClick={() => setOpenAs('reader')} title="The article's text only"><IconReader size={13} />Reader</button>
+                <button type="button" aria-pressed={openAs === 'web'} onClick={() => setOpenAs('web')} title="The site's own page">Web page</button>
+              </div>
+              {openAs === 'reader' && (
+                <div className="seg" role="group" aria-label="Text size">
+                  {(['small', 'medium', 'large'] as ReaderSize[]).map((z) => (
+                    <button type="button" key={z} aria-pressed={readerSize === z} aria-label={`${z[0].toUpperCase()}${z.slice(1)} text`} title={`${z[0].toUpperCase()}${z.slice(1)} text`} onClick={() => setReaderSize(z)}>
+                      <span className={`aa aa-${z}`}>A</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button type="button" className="btn btn-sm" aria-pressed={notesOpen && openAs === 'reader'} title="Notes and highlights (N)" onClick={() => { setOpenAs('reader'); setNotesOpen((o) => !(o && openAs === 'reader')); }}><IconEdit size={14} />Notes{hasNotes(opened) ? ' •' : ''}</button>
+              <BoardMenu variant="button" boards={boards} selected={opened.boards ?? []} onChange={(next) => setItemBoards(opened, next)} />
+              <button type="button" className="btn btn-sm later-btn" aria-pressed={!!opened.later} onClick={() => toggleLater(opened)} title="Read later (L)"><IconClock size={14} />{opened.later ? 'In Read later' : 'Read later'}</button>
               <button type="button" className="btn btn-sm" aria-pressed={opened.starred} onClick={() => void store.setStarred(opened.id, !opened.starred)}><IconStar size={14} fill={opened.starred ? 'currentColor' : 'none'} />{opened.starred ? 'Starred' : 'Star'}</button>
               <button type="button" className="btn btn-sm" onClick={() => void saveToLinks(opened)}><IconLink size={14} />Save to Links</button>
             </>
           }
         />
       )}
+      {filtersOpen && <FiltersDialog prefs={filters} feeds={lib.feeds} onChange={setFilters} onClose={() => setFiltersOpen(false)} />}
       {settings && (
         <SettingsDialog
           onClose={() => setSettings(false)}
@@ -504,6 +744,20 @@ export function RssView({ shell }: { shell: Shell }) {
             onImport: () => { setSettings(false); void importOpml(); },
             onExport: () => { setSettings(false); void exportOpml(); },
           }}
+          extra={
+            <div className="field">
+              <span>Reading</span>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
+                <input type="checkbox" checked={scrollRead === 'on'} onChange={(e) => setScrollRead(e.target.checked ? 'on' : 'off')} style={{ width: 18, height: 18 }} />
+                Mark articles read as I scroll past them
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
+                <input type="checkbox" checked={openAs === 'reader'} onChange={(e) => setOpenAs(e.target.checked ? 'reader' : 'web')} style={{ width: 18, height: 18 }} />
+                Open articles in the reader view
+                <span className="hint" style={{ fontWeight: 400 }}>The article’s text only, without the site’s menus and ads.</span>
+              </label>
+            </div>
+          }
         />
       )}
       {catalog && <FeedCatalogDialog onClose={() => setCatalog(false)} onFollowed={addCategory} />}

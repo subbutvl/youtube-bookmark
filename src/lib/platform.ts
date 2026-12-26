@@ -147,3 +147,19 @@ export async function postJson(url: string, body: string): Promise<string> {
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<string>('post_json', { url, body });
 }
+
+/** Downloads a whole page for the reader view (desktop app only). */
+export async function fetchArticlePage(url: string): Promise<{ finalUrl: string; html: string }> {
+  if (!isTauri()) throw new Error('The reader view works in the desktop app only.');
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<{ finalUrl: string; html: string }>('fetch_page', { url, full: true });
+}
+
+/** A desktop notification (desktop app only); asks for permission the first time. */
+export async function notify(title: string, body: string) {
+  if (!isTauri()) return;
+  const n = await import('@tauri-apps/plugin-notification');
+  let ok = await n.isPermissionGranted();
+  if (!ok) ok = (await n.requestPermission()) === 'granted';
+  if (ok) n.sendNotification({ title, body });
+}

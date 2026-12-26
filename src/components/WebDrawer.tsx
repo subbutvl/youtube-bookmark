@@ -10,6 +10,8 @@ interface Props {
   icon?: ReactNode;
   /** Buttons shown between the title and Copy link. */
   extras?: ReactNode;
+  /** Shown instead of the live page (the RSS reader view); no browser view is opened then. */
+  body?: ReactNode;
   onClose: () => void;
 }
 
@@ -17,16 +19,17 @@ interface Props {
  * Opens a web page inside the app, in a drawer covering 80% of the window. The desktop app
  * lays its own browser view over the drawer's body (most sites refuse to be framed in a page).
  */
-export function WebDrawer({ url, title, icon, extras, onClose }: Props) {
+export function WebDrawer({ url, title, icon, extras, body, onClose }: Props) {
   const toast = useToast();
   const id = useId();
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
   useEscape(onClose);
 
+  const live = body === undefined;
   useEffect(() => {
     const el = host.current;
-    if (!el || !isTauri()) return;
+    if (!el || !isTauri() || !live) return;
     setError('');
     const rect = () => {
       const r = el.getBoundingClientRect();
@@ -39,7 +42,7 @@ export function WebDrawer({ url, title, icon, extras, onClose }: Props) {
       follow.disconnect();
       void closeChannelView().catch(() => {});
     };
-  }, [url]);
+  }, [url, live]);
 
   const nav = (action: 'back' | 'forward' | 'reload') => void webViewNav(action).catch(() => {});
   const copy = async () => {
@@ -61,7 +64,7 @@ export function WebDrawer({ url, title, icon, extras, onClose }: Props) {
     <div className="overlay right" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <section className="dialog drawer viewer link-drawer" role="dialog" aria-modal="true" aria-labelledby={id}>
         <div className="ld-bar">
-          {isTauri() && (
+          {isTauri() && live && (
             <>
               <button type="button" className="icon-btn sm" aria-label="Back" title="Back" onClick={() => nav('back')}><IconBack /></button>
               <button type="button" className="icon-btn sm" aria-label="Forward" title="Forward" onClick={() => nav('forward')}><IconForward /></button>
@@ -78,6 +81,9 @@ export function WebDrawer({ url, title, icon, extras, onClose }: Props) {
           <button type="button" className="btn btn-sm btn-primary" onClick={() => void openExternal(url)}><IconExternal size={14} />Open in browser</button>
           <button type="button" className="icon-btn sm" aria-label="Close" title="Close (Esc)" onClick={onClose}><IconClose /></button>
         </div>
+        {!live ? (
+          <div className="reader-host">{body}</div>
+        ) : (
         <div className="channel-host" ref={host}>
           {!isTauri() ? (
             <span className="ld-note">Pages open here in the desktop app. In this preview, use Open in browser.</span>
@@ -87,6 +93,7 @@ export function WebDrawer({ url, title, icon, extras, onClose }: Props) {
             <span>Loading {site}…</span>
           )}
         </div>
+        )}
       </section>
     </div>
   );

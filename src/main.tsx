@@ -5,7 +5,9 @@ import { GameStore } from './lib/game-store';
 import { LibraryStore } from './lib/library';
 import { LinkStore } from './lib/link-store';
 import { MediaStore } from './lib/media-store';
-import { fetchPageMeta, fetchText, postJson } from './lib/platform';
+import { fetchPageMeta, fetchText, notify, postJson } from './lib/platform';
+import { isMuted, loadFilters, priorityRule } from './lib/rss-filters';
+import type { RssItem } from './lib/rss-types';
 import { ReadStore } from './lib/read-store';
 import { RssStore } from './lib/rss-store';
 import { isTauri, MemoryStorage, SqliteStorage } from './lib/storage';
@@ -29,6 +31,23 @@ async function start() {
     // Movie and TV links pasted or imported anywhere go to the Movies and TV Shows tabs, never to Links.
     linkStore.mediaSink = (urls) => void mediaStore.addLinks(urls);
     await Promise.all([store.init(), linkStore.init(), rssStore.init(), mediaStore.init(), gameStore.init(), readStore.init()]);
+    // New articles that match a priority word, gathered over a refresh into one notification.
+    let pending: RssItem[] = [];
+    let timer = 0;
+    rssStore.onNewItems = (items) => {
+      const f = loadFilters();
+      if (!f.notify) return;
+      const hits = items.filter((i) => !isMuted(f.rules, i) && priorityRule(f.rules, i));
+      if (!hits.length) return;
+      pending.push(...hits);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const [first, ...rest] = pending;
+        pending = [];
+        const title = rest.length ? `${rest.length + 1} new priority articles` : 'New priority article';
+        void notify(title, `${first.title}${rest.length ? ` and ${rest.length} more` : ''}`).catch(() => {});
+      }, 4000);
+    };
     // Feeds are read again every half hour while the app is open (and at start, if stale).
     if (isTauri()) {
       void rssStore.refreshAll(REFRESH_MS);
