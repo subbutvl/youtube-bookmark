@@ -2,6 +2,7 @@ import { sectionFor, type Link, type LinkLibrary } from './link-types';
 import type { Game, GameLibrary } from './game-types';
 import type { MediaItem, MediaLibrary } from './media-types';
 import type { ReadItem, ReadLibrary } from './read-types';
+import type { Song, SongLibrary } from './song-types';
 import type { RssFeed, RssItem, RssLibrary } from './rss-types';
 import type { Bookmark, Category, Library, Tag } from './types';
 
@@ -28,6 +29,14 @@ export interface Storage {
   games: GameStorage;
   /** Books, comics and magazines. */
   reading: ReadStorage;
+  /** Songs. */
+  songs: SongStorage;
+}
+
+export interface SongStorage {
+  load(): Promise<SongLibrary>;
+  save(songs: Song[]): Promise<void>;
+  delete(ids: string[]): Promise<void>;
 }
 
 export interface ReadStorage {
@@ -92,12 +101,14 @@ export class MemoryStorage implements Storage {
   private mediaLib: MediaLibrary = { items: [] };
   private gameLib: GameLibrary = { games: [] };
   private readLib: ReadLibrary = { items: [] };
+  private songLib: SongLibrary = { songs: [] };
   private settings: Record<string, string> = {};
   readonly links: LinkStorage;
   readonly rss: RssStorage;
   readonly media: MediaStorage;
   readonly games: GameStorage;
   readonly reading: ReadStorage;
+  readonly songs: SongStorage;
 
   constructor(private readonly persistKey?: string) {
     if (persistKey && typeof localStorage !== 'undefined') {
@@ -112,6 +123,7 @@ export class MemoryStorage implements Storage {
           this.mediaLib = saved.mediaLib ?? this.mediaLib;
           this.gameLib = saved.gameLib ?? this.gameLib;
           this.readLib = saved.readLib ?? this.readLib;
+          this.songLib = saved.songLib ?? this.songLib;
           this.mediaLib.items = this.mediaLib.items.map((i) => ({ ...i, watchCount: i.watchCount ?? 0, lastWatchedAt: i.lastWatchedAt ?? null }));
           // Preview data from before tabs and manual groups.
           this.linkLib.links = this.linkLib.links.map((l) => ({ ...l, section: l.section ?? sectionFor(l.domain), groupName: l.groupName ?? null }));
@@ -125,12 +137,13 @@ export class MemoryStorage implements Storage {
     this.media = this.makeMediaStorage();
     this.games = this.makeGameStorage();
     this.reading = this.makeReadStorage();
+    this.songs = this.makeSongStorage();
   }
 
   private persist() {
     if (!this.persistKey || typeof localStorage === 'undefined') return;
     try {
-      localStorage.setItem(this.persistKey, JSON.stringify({ lib: this.lib, settings: this.settings, linkLib: this.linkLib, rssLib: this.rssLib, mediaLib: this.mediaLib, gameLib: this.gameLib, readLib: this.readLib }));
+      localStorage.setItem(this.persistKey, JSON.stringify({ lib: this.lib, settings: this.settings, linkLib: this.linkLib, rssLib: this.rssLib, mediaLib: this.mediaLib, gameLib: this.gameLib, readLib: this.readLib, songLib: this.songLib }));
     } catch {
       // Storage full or blocked; the preview keeps working in memory.
     }
@@ -153,6 +166,24 @@ export class MemoryStorage implements Storage {
       async delete(ids) {
         const drop = new Set(ids);
         self.readLib.items = self.readLib.items.filter((x) => !drop.has(x.id));
+        self.persist();
+      },
+    };
+  }
+
+  private makeSongStorage(): SongStorage {
+    const self = this;
+    return {
+      async load() {
+        return structuredClone(self.songLib);
+      },
+      async save(songs) {
+        self.songLib.songs = upsert(self.songLib.songs, songs);
+        self.persist();
+      },
+      async delete(ids) {
+        const drop = new Set(ids);
+        self.songLib.songs = self.songLib.songs.filter((x) => !drop.has(x.id));
         self.persist();
       },
     };
@@ -364,12 +395,14 @@ export class SqliteStorage implements Storage {
   readonly media: MediaStorage;
   readonly games: GameStorage;
   readonly reading: ReadStorage;
+  readonly songs: SongStorage;
   private constructor(private readonly db: SqlDb) {
     this.links = new SqliteLinkStorage(db);
     this.rss = new SqliteRssStorage(db);
     this.media = new SqliteMediaStorage(db);
     this.games = new SqliteGameStorage(db);
     this.reading = new SqliteReadStorage(db);
+    this.songs = new SqliteSongStorage(db);
   }
 
   static async open(): Promise<SqliteStorage> {
@@ -942,3 +975,68 @@ class SqliteReadStorage implements ReadStorage {
   }
 }
 
+
+const SONG_COLUMNS = [
+  'id', 'title', 'artist', 'album', 'year', 'language', 'genres', 'composer', 'lyricist', 'video_id', 'spotify_url', 'wiki_url', 'links',
+  'cover_url', 'summary', 'rank', 'status', 'my_rating', 'notes', 'created_at', 'updated_at', 'fetched_at', 'metadata_status',
+] as const;
+
+function songValues(x: Song): unknown[] {
+  return [
+    x.id, x.title, x.artist, x.album, x.year, x.language, JSON.stringify(x.genres), x.composer, x.lyricist, x.videoId, x.spotifyUrl, x.wikiUrl,
+    JSON.stringify(x.links), x.coverUrl, x.summary, x.rank, x.status, x.myRating, x.notes, x.createdAt, x.updatedAt, x.fetchedAt, x.metadataStatus,
+  ];
+}
+
+/** Songs (migration 0012). Lists (genres, links) are stored as JSON. */
+class SqliteSongStorage implements SongStorage {
+  constructor(private readonly db: SqlDb) {}
+
+  async load(): Promise<SongLibrary> {
+    const rows = await this.db.select<Row[]>('SELECT * FROM songs');
+    return {
+      songs: rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        artist: r.artist,
+        album: r.album,
+        year: r.year,
+        language: r.language,
+        genres: jsonList(r.genres),
+        composer: r.composer,
+        lyricist: r.lyricist,
+        videoId: r.video_id,
+        spotifyUrl: r.spotify_url,
+        wikiUrl: r.wiki_url,
+        links: jsonList(r.links),
+        coverUrl: r.cover_url,
+        summary: r.summary,
+        rank: r.rank,
+        status: r.status,
+        myRating: r.my_rating,
+        notes: r.notes,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+        fetchedAt: r.fetched_at,
+        metadataStatus: r.metadata_status,
+      })),
+    };
+  }
+
+  async save(songs: Song[]) {
+    const updates = SONG_COLUMNS.filter((c) => c !== 'id' && c !== 'created_at').map((c) => `${c} = excluded.${c}`).join(', ');
+    // 40 rows x 23 columns stays under SQLite's 999-parameter limit.
+    for (const batch of chunk(songs, 40)) {
+      await this.db.execute(
+        `INSERT INTO songs (${SONG_COLUMNS.join(', ')}) VALUES ${placeholders(batch.length, SONG_COLUMNS.length)} ON CONFLICT(id) DO UPDATE SET ${updates}`,
+        batch.flatMap(songValues),
+      );
+    }
+  }
+
+  async delete(ids: string[]) {
+    for (const batch of chunk(ids, 400)) {
+      await this.db.execute(`DELETE FROM songs WHERE id IN (${batch.map((_, i) => `$${i + 1}`).join(', ')})`, batch);
+    }
+  }
+}

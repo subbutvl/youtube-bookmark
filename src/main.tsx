@@ -10,6 +10,7 @@ import { isMuted, loadFilters, priorityRule } from './lib/rss-filters';
 import type { RssItem } from './lib/rss-types';
 import { ReadStore } from './lib/read-store';
 import { RssStore } from './lib/rss-store';
+import { SongStore } from './lib/song-store';
 import { isTauri, MemoryStorage, SqliteStorage } from './lib/storage';
 import { mediaCountry, StoreProvider, ToastProvider } from './state';
 import { applyTabStyle, applyTypography } from './lib/typography';
@@ -32,9 +33,10 @@ async function start() {
     const mediaStore = new MediaStore(storage.media, mediaFetchers, mediaCountry);
     const gameStore = new GameStore(storage.games, mediaFetchers);
     const readStore = new ReadStore(storage.reading, mediaFetchers);
+    const songStore = new SongStore(storage.songs, mediaFetchers);
     // Movie and TV links pasted or imported anywhere go to the Movies and TV Shows tabs, never to Links.
     linkStore.mediaSink = (urls) => void mediaStore.addLinks(urls);
-    await Promise.all([store.init(), linkStore.init(), rssStore.init(), mediaStore.init(), gameStore.init(), readStore.init()]);
+    await Promise.all([store.init(), linkStore.init(), rssStore.init(), mediaStore.init(), gameStore.init(), readStore.init(), songStore.init()]);
     // New articles that match a priority word, gathered over a refresh into one notification.
     let pending: RssItem[] = [];
     let timer = 0;
@@ -55,14 +57,15 @@ async function start() {
     // Feeds are read again every half hour while the app is open (and at start, if stale).
     if (isTauri()) {
       void rssStore.refreshAll(REFRESH_MS);
-      // Games and books whose lookup didn't finish (app closed, or Wikipedia busy) are looked up again at every launch.
+      // Games, books and songs whose lookup didn't finish (app closed, or Wikipedia busy) are looked up again at every launch.
       gameStore.resume();
       readStore.resume();
+      songStore.resume();
       setInterval(() => void rssStore.refreshAll(REFRESH_MS), 5 * 60_000);
     }
     root.render(
       <StrictMode>
-        <StoreProvider store={store} linkStore={linkStore} rssStore={rssStore} mediaStore={mediaStore} gameStore={gameStore} readStore={readStore}>
+        <StoreProvider store={store} linkStore={linkStore} rssStore={rssStore} mediaStore={mediaStore} gameStore={gameStore} readStore={readStore} songStore={songStore}>
           <ToastProvider>
             <App />
           </ToastProvider>

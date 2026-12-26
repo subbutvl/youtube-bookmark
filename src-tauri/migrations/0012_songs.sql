@@ -1,0 +1,26 @@
+-- Songs. Genres and extra links are JSON lists; links here never go to the links table.
+CREATE TABLE IF NOT EXISTS songs (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL DEFAULT '',
+  artist TEXT NOT NULL DEFAULT '',
+  album TEXT NOT NULL DEFAULT '',
+  year INTEGER,
+  language TEXT NOT NULL DEFAULT '',
+  genres TEXT NOT NULL DEFAULT '[]',
+  composer TEXT NOT NULL DEFAULT '',
+  lyricist TEXT NOT NULL DEFAULT '',
+  video_id TEXT NOT NULL DEFAULT '',
+  spotify_url TEXT NOT NULL DEFAULT '',
+  wiki_url TEXT NOT NULL DEFAULT '',
+  links TEXT NOT NULL DEFAULT '[]',
+  cover_url TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  rank INTEGER,
+  status TEXT NOT NULL DEFAULT 'none',
+  my_rating REAL,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  fetched_at TEXT,
+  metadata_status TEXT NOT NULL DEFAULT 'pending'
+);

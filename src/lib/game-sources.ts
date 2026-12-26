@@ -18,7 +18,7 @@ type Json = Record<string, any>;
 const wp = (lang: string) => `https://${lang}.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*`;
 const WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*';
 
-function parseJson(text: string): Json {
+export function parseJson(text: string): Json {
   try {
     return JSON.parse(text);
   } catch {
@@ -107,7 +107,7 @@ export interface GameFacts {
   countryIds: string[];
 }
 
-const claimValues = (e: Json, prop: string): any[] => {
+export const claimValues = (e: Json, prop: string): any[] => {
   const all: Json[] = e.claims?.[prop] ?? [];
   // Preferred statements first, deprecated ones dropped.
   const live = all.filter((c) => c.rank !== 'deprecated').sort((a, b) => Number(b.rank === 'preferred') - Number(a.rank === 'preferred'));

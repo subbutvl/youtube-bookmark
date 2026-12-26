@@ -5,6 +5,7 @@ import type { LinkStore } from './lib/link-store';
 import type { MediaStore } from './lib/media-store';
 import type { ReadStore } from './lib/read-store';
 import type { RssStore } from './lib/rss-store';
+import type { SongStore } from './lib/song-store';
 import type { Category, Tag } from './lib/types';
 
 const StoreContext = createContext<LibraryStore | null>(null);
@@ -13,15 +14,18 @@ const RssStoreContext = createContext<RssStore | null>(null);
 const MediaStoreContext = createContext<MediaStore | null>(null);
 const GameStoreContext = createContext<GameStore | null>(null);
 const ReadStoreContext = createContext<ReadStore | null>(null);
+const SongStoreContext = createContext<SongStore | null>(null);
 
-export function StoreProvider({ store, linkStore, rssStore, mediaStore, gameStore, readStore, children }: { store: LibraryStore; linkStore: LinkStore; rssStore: RssStore; mediaStore: MediaStore; gameStore: GameStore; readStore: ReadStore; children: ReactNode }) {
+export function StoreProvider({ store, linkStore, rssStore, mediaStore, gameStore, readStore, songStore, children }: { store: LibraryStore; linkStore: LinkStore; rssStore: RssStore; mediaStore: MediaStore; gameStore: GameStore; readStore: ReadStore; songStore: SongStore; children: ReactNode }) {
   return (
     <StoreContext.Provider value={store}>
       <LinkStoreContext.Provider value={linkStore}>
         <RssStoreContext.Provider value={rssStore}>
           <MediaStoreContext.Provider value={mediaStore}>
             <GameStoreContext.Provider value={gameStore}>
-              <ReadStoreContext.Provider value={readStore}>{children}</ReadStoreContext.Provider>
+              <ReadStoreContext.Provider value={readStore}>
+                <SongStoreContext.Provider value={songStore}>{children}</SongStoreContext.Provider>
+              </ReadStoreContext.Provider>
             </GameStoreContext.Provider>
           </MediaStoreContext.Provider>
         </RssStoreContext.Provider>
@@ -38,6 +42,17 @@ export function useGameStore(): GameStore {
 
 export function useGames() {
   const store = useGameStore();
+  return useSyncExternalStore(store.subscribe, store.getSnapshot);
+}
+
+export function useSongStore(): SongStore {
+  const s = useContext(SongStoreContext);
+  if (!s) throw new Error('useSongStore outside StoreProvider');
+  return s;
+}
+
+export function useSongs() {
+  const store = useSongStore();
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
 }
 
@@ -107,7 +122,7 @@ export function useLibrary() {
 }
 
 export type MediaMode = 'movies' | 'tv';
-export type Mode = 'youtube' | 'links' | 'git' | 'wiki' | 'rss' | MediaMode | 'books' | 'games';
+export type Mode = 'youtube' | 'links' | 'git' | 'wiki' | 'rss' | MediaMode | 'books' | 'games' | 'songs';
 export const MODES: { id: Mode; label: string }[] = [
   { id: 'youtube', label: 'YouTube' },
   { id: 'links', label: 'Links' },
@@ -118,6 +133,7 @@ export const MODES: { id: Mode; label: string }[] = [
   { id: 'tv', label: 'TV Shows' },
   { id: 'books', label: 'Books' },
   { id: 'games', label: 'Games' },
+  { id: 'songs', label: 'Songs' },
 ];
 
 /** What the app shell hands each library view. */
