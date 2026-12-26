@@ -84,6 +84,10 @@ export interface ReadCandidate {
 export class ReadStore {
   private lib: ReadLibrary = { items: [] };
   private listeners = new Set<() => void>();
+  /** Called with what a delete removed (for the Trash). */
+  onRemoved?: (removed: ReadItem[]) => void | Promise<void>;
+  /** Called with the ids a restore brought back. */
+  onRestored?: (ids: string[]) => void;
   /** Works being looked up right now. */
   fetching = new Set<string>();
   progress: ReadProgress | null = null;
@@ -211,12 +215,25 @@ export class ReadStore {
     await this.put([next]);
   }
 
-  async remove(ids: string[]) {
-    if (!ids.length) return;
-    await this.storage.delete(ids);
+  /** Deletes and returns what was removed, so it can be undone or kept in the Trash (unless `quiet`). */
+  async remove(ids: string[], opts: { quiet?: boolean } = {}): Promise<ReadItem[]> {
+    if (!ids.length) return [];
     const drop = new Set(ids);
+    const removed = this.lib.items.filter((x) => drop.has(x.id));
+    // Saved to the Trash first, so a failed save never loses the item.
+    if (!opts.quiet && removed.length) await this.onRemoved?.(removed);
+    await this.storage.delete(ids);
     this.lib.items = this.lib.items.filter((x) => !drop.has(x.id));
     this.emit();
+    return removed;
+  }
+
+  /** Puts deleted entries back, as they were; any saved again since are skipped. Returns how many came back. */
+  async restore(entries: ReadItem[]): Promise<number> {
+    const back = entries.filter((x) => !this.lib.items.some((y) => y.id === x.id) && !this.find(x));
+    await this.put(back);
+    this.onRestored?.(entries.map((x) => x.id));
+    return back.length;
   }
 
   /** Fills works from Wikidata (author, year, Goodreads…) and their adaptations, given each one's article. */

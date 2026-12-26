@@ -426,7 +426,7 @@ export function SongDetail({ song, onClose, onEdit }: { song: Song; onClose: () 
             type="button"
             className={`btn${confirmDelete ? ' btn-danger' : ''}`}
             onBlur={() => setConfirmDelete(false)}
-            onClick={() => (confirmDelete ? void store.remove([song.id]).then(() => { toast({ text: `Deleted ${song.title}.` }); onClose(); }) : setConfirmDelete(true))}
+            onClick={() => (confirmDelete ? void store.remove([song.id]).then((gone) => { toast({ text: `Deleted ${song.title}.`, action: { label: 'Undo', run: () => void store.restore(gone) } }, 7000); onClose(); }) : setConfirmDelete(true))}
           >
             <IconTrash size={14} />{confirmDelete ? 'Click again to delete' : 'Delete'}
           </button>
