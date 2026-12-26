@@ -12,10 +12,11 @@ import { ReadStore } from './lib/read-store';
 import { RssStore } from './lib/rss-store';
 import { isTauri, MemoryStorage, SqliteStorage } from './lib/storage';
 import { mediaCountry, StoreProvider, ToastProvider } from './state';
-import { applyTypography } from './lib/typography';
+import { applyTabStyle, applyTypography } from './lib/typography';
 import './styles.css';
 
 applyTypography();
+applyTabStyle();
 
 const REFRESH_MS = 30 * 60_000;
 
