@@ -61,6 +61,7 @@ export function SongsView({ shell }: { shell: Shell }) {
   // The search across every tab asks to show an entry, or to search for something.
   useFocusRequest('songs', (r) => {
     setStatus('all');
+    setF(NO_FILTERS);
     setQuery(r.id ? '' : r.query);
     if (r.id) setModal({ kind: 'open', id: r.id });
   });

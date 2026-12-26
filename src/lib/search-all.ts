@@ -1,7 +1,7 @@
 import type { Game } from './game-types';
 import type { Link } from './link-types';
 import type { MediaItem } from './media-types';
-import type { ReadItem } from './read-types';
+import { READ_LABELS, type ReadItem, type ReadKind } from './read-types';
 import type { RssFeed, RssItem } from './rss-types';
 import type { Song } from './song-types';
 import type { Mode } from '../state';
@@ -19,6 +19,16 @@ export interface Hit {
   url: string;
   /** Higher is better: title matches first. */
   score: number;
+  /** Books, comics and magazines share a tab but are listed apart, since the tab shows one kind at a time. */
+  kind?: ReadKind;
+}
+
+export interface HitGroup {
+  mode: Mode;
+  kind?: ReadKind;
+  label: string;
+  hits: Hit[];
+  total: number;
 }
 
 export interface SearchSources {
@@ -38,7 +48,7 @@ export const GROUP_LABEL: Partial<Record<Mode, string>> = {
 
 /** Every word in the haystack; a word found in the title counts more. */
 function score(words: string[], title: string, rest: string): number {
-  const t = fold(title);
+  const t = fold(title).trim();
   const all = `${t} ${fold(rest)}`;
   if (!words.every((w) => all.includes(w))) return 0;
   let s = 1;
@@ -49,27 +59,31 @@ function score(words: string[], title: string, rest: string): number {
 }
 
 /** Searches every tab. Returns the best hits of each tab, best first, and how many each tab had in all. */
-export function searchAll(src: SearchSources, query: string, perGroup = 6): { groups: { mode: Mode; hits: Hit[]; total: number }[] } {
+export function searchAll(src: SearchSources, query: string, perGroup = 6): { groups: HitGroup[] } {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return { groups: [] };
-  const found = new Map<Mode, Hit[]>();
+  const found = new Map<string, Hit[]>();
   const push = (h: Omit<Hit, 'score'>, title: string, rest: string) => {
     const s = score(words, title, rest);
     if (!s) return;
-    found.set(h.mode, [...(found.get(h.mode) ?? []), { ...h, score: s }]);
+    const key = h.kind ? `${h.mode}:${h.kind}` : h.mode;
+    found.set(key, [...(found.get(key) ?? []), { ...h, score: s }]);
   };
   for (const b of src.bookmarks) push({ mode: 'youtube', id: b.id, title: b.title || b.url, detail: b.channelName, url: b.url }, b.title, `${b.channelName} ${b.description} ${b.notes} ${b.url}`);
   for (const l of src.links) push({ mode: l.section, id: l.id, title: l.title || l.url, detail: l.domain, url: l.url }, l.title, `${l.domain} ${l.url} ${l.description} ${l.notes} ${l.groupName ?? ''}`);
   const feedTitle = new Map(src.feeds.map((f) => [f.id, f.title]));
   for (const f of src.feeds) if (!f.unfollowedAt) push({ mode: 'rss', id: `feed:${f.id}`, title: f.title, detail: 'Feed', url: f.siteUrl || f.url }, f.title, `${f.url} ${f.siteUrl} ${f.folder}`);
   for (const a of src.articles) push({ mode: 'rss', id: a.id, title: a.title || a.url, detail: feedTitle.get(a.feedId) ?? '', url: a.url }, a.title, `${a.summary} ${a.author} ${a.note ?? ''} ${(a.highlights ?? []).join(' ')}`);
-  for (const m of src.media) push({ mode: m.kind === 'tv' ? 'tv' : 'movies', id: m.id, title: `${m.title}${m.year ? ` (${m.year})` : ''}`, detail: m.originalTitle && m.originalTitle !== m.title ? m.originalTitle : m.genres.join(', '), url: m.imdbId ? `https://www.imdb.com/title/${m.imdbId}/` : '' }, `${m.title} ${m.originalTitle}`, `${m.synopsis} ${m.genres.join(' ')} ${m.language}`);
-  for (const g of src.games) push({ mode: 'games', id: g.id, title: `${g.title}${g.year ? ` (${g.year})` : ''}`, detail: g.developer || g.genres.join(', '), url: g.wikiUrl || g.officialUrl }, g.title, `${g.developer} ${g.genres.join(' ')} ${g.platforms.join(' ')} ${g.summary}`);
-  for (const r of src.reads) push({ mode: 'books', id: r.id, title: r.title, detail: r.authors, url: '' }, `${r.title} ${r.originalTitle}`, `${r.authors} ${r.notes}`);
+  for (const m of src.media) push({ mode: m.kind === 'tv' ? 'tv' : 'movies', id: m.id, title: `${m.title}${m.year ? ` (${m.year})` : ''}`, detail: m.originalTitle && m.originalTitle !== m.title ? m.originalTitle : m.genres.join(', '), url: m.imdbId ? `https://www.imdb.com/title/${m.imdbId}/` : '' }, `${m.title} ${m.originalTitle}`, `${m.year ?? ''} ${m.synopsis} ${m.genres.join(' ')} ${m.language}`);
+  for (const g of src.games) push({ mode: 'games', id: g.id, title: `${g.title}${g.year ? ` (${g.year})` : ''}`, detail: g.developer || g.genres.join(', '), url: g.wikiUrl || g.officialUrl }, g.title, `${g.year ?? ''} ${g.developer} ${g.genres.join(' ')} ${g.platforms.join(' ')} ${g.summary}`);
+  for (const r of src.reads) push({ mode: 'books', kind: r.kind, id: r.id, title: r.title, detail: r.authors, url: '' }, `${r.title} ${r.originalTitle}`, `${r.authors} ${r.notes}`);
   for (const s of src.songs) push({ mode: 'songs', id: s.id, title: s.title, detail: [s.artist, s.album].filter(Boolean).join(' · '), url: s.videoId ? `https://www.youtube.com/watch?v=${s.videoId}` : s.spotifyUrl || s.wikiUrl }, s.title, `${s.artist} ${s.album} ${s.composer} ${s.lyricist} ${s.notes}`);
   const order = Object.keys(GROUP_LABEL) as Mode[];
-  const groups = [...found.entries()]
-    .map(([mode, hits]) => ({ mode, total: hits.length, hits: hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, perGroup) }))
+  const groups: HitGroup[] = [...found.values()]
+    .map((hits) => {
+      const { mode, kind } = hits[0];
+      return { mode, kind, label: kind ? READ_LABELS[kind] : GROUP_LABEL[mode] ?? mode, total: hits.length, hits: hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, perGroup) };
+    })
     .sort((a, b) => b.hits[0].score - a.hits[0].score || order.indexOf(a.mode) - order.indexOf(b.mode));
   return { groups };
 }
@@ -81,6 +95,8 @@ export interface FocusRequest {
   /** The item to show, or none to search the tab. */
   id?: string;
   query: string;
+  /** For Books: which kind to show. */
+  kind?: ReadKind;
 }
 
 let pending: FocusRequest | null = null;

@@ -59,6 +59,9 @@ export function MoviesView({ shell, kind }: { shell: Shell; kind: MediaKind }) {
   // The search across every tab asks to show an entry, or to search for something.
   useFocusRequest(kind === 'tv' ? 'tv' : 'movies', (r) => {
     setStatus('all');
+    setProvider('');
+    setGenre('');
+    setLanguage('');
     setQuery(r.id ? '' : r.query);
     if (r.id) setModal({ kind: 'open', id: r.id });
   });

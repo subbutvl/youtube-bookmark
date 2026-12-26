@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { openExternal } from '../lib/platform';
-import { GROUP_LABEL, onFocusRequest, requestFocus, searchAll, takeFocus, type FocusRequest, type Hit } from '../lib/search-all';
+import { onFocusRequest, requestFocus, searchAll, takeFocus, type FocusRequest, type Hit, type HitGroup } from '../lib/search-all';
 import { useGames, useLibrary, useLinks, useMedia, useReading, useRss, useSongs, type Mode } from '../state';
 import { Dialog } from './Dialog';
 import { IconExternal, IconSearch } from './Icons';
@@ -61,10 +61,10 @@ export function SearchAllDialog({ onClose, setMode }: { onClose: () => void; set
     setMode(h.mode);
     requestFocus({ mode: h.mode, id: h.id, query: h.title.replace(/ \(\d{4}\)$/, '') });
   };
-  const goTab = (mode: Mode) => {
+  const goTab = (g: HitGroup) => {
     onClose();
-    setMode(mode);
-    requestFocus({ mode, query });
+    setMode(g.mode);
+    requestFocus({ mode: g.mode, kind: g.kind, query });
   };
 
   return (
@@ -97,11 +97,11 @@ export function SearchAllDialog({ onClose, setMode }: { onClose: () => void; set
             <div className="hint">Nothing matches “{q.trim()}” in any tab.</div>
           ) : (
             groups.map((g) => (
-              <section key={g.mode} className="search-group">
+              <section key={`${g.mode}:${g.kind ?? ''}`} className="search-group">
                 <div className="search-group-head">
-                  <b>{GROUP_LABEL[g.mode]}</b>
-                  <button type="button" className="btn-link hint" onClick={() => goTab(g.mode)}>
-                    {g.total > g.hits.length ? `See all ${g.total.toLocaleString()} in ${GROUP_LABEL[g.mode]}` : `Search in ${GROUP_LABEL[g.mode]}`}
+                  <b>{g.label}</b>
+                  <button type="button" className="btn-link hint" onClick={() => goTab(g)}>
+                    {g.total > g.hits.length ? `See all ${g.total.toLocaleString()} in ${g.label}` : `Search in ${g.label}`}
                   </button>
                 </div>
                 {g.hits.map((h) => {

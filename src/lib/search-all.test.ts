@@ -19,8 +19,18 @@ describe('search across every tab', () => {
     expect(groups.map((g) => g.mode)).toEqual(['links', 'git']);
     expect(groups[0].hits.map((h) => h.id)).toEqual(['l1', 'l3']);
     expect(searchAll(src, 'pokemon').groups[0]).toMatchObject({ mode: 'games', hits: [{ id: 'g1', title: 'Pokémon Red (1996)' }] });
+    expect(searchAll(src, '1996').groups[0]).toMatchObject({ mode: 'games', hits: [{ id: 'g1' }] });
     expect(searchAll(src, 'tauri nothing').groups).toEqual([]);
     expect(searchAll(src, '  ').groups).toEqual([]);
+  });
+
+  it('lists books, comics and magazines apart', () => {
+    const reads = [
+      { id: 'b1', kind: 'book', title: 'Watchmen notes', originalTitle: '', authors: '', notes: '' },
+      { id: 'c1', kind: 'comic', title: 'Watchmen', originalTitle: '', authors: 'Alan Moore', notes: '' },
+    ] as never[];
+    const { groups } = searchAll({ ...empty, reads }, 'watchmen');
+    expect(groups.map((g) => [g.mode, g.kind, g.label, g.total])).toEqual([['books', 'comic', 'Comics', 1], ['books', 'book', 'Books', 1]]);
   });
 
   it('hands a request to the tab it is for, once', () => {
