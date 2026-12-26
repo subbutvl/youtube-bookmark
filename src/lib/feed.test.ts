@@ -154,6 +154,29 @@ describe('RssStore', () => {
     expect(again.getSnapshot()).toEqual({ feeds: [], items: [] });
   });
 
+  it('keeps a feed unfollowed when a refresh under way finishes after it', async () => {
+    const storage = new MemoryStorage();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let slow = false;
+    const store = new RssStore(storage.rss, async (url) => {
+      if (slow) await gate;
+      return fetcher(url);
+    });
+    await store.init();
+    const { feed } = await store.follow('https://example.com/feed');
+    const first = store.getSnapshot().items.find((i) => i.guid === 'id-1')!;
+    await store.setStarred(first.id, true);
+    slow = true;
+    const refreshing = store.refresh(feed.id);
+    const unfollowing = store.unfollow(feed.id);
+    release();
+    await Promise.all([refreshing, unfollowing]);
+    expect(store.getSnapshot().feeds[0].unfollowedAt).toBeTruthy();
+    expect(store.getSnapshot().items.map((i) => i.id)).toEqual([first.id]);
+    expect((await storage.rss.load()).feeds[0].unfollowedAt).toBeTruthy();
+  });
+
   it('marks only older articles read', async () => {
     const storage = new MemoryStorage();
     const store = new RssStore(storage.rss, fetcher);

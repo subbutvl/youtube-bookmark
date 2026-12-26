@@ -47,6 +47,8 @@ export class RssStore {
   onNewItems?: (items: RssItem[], feed: RssFeed) => void;
   /** Articles whose feed text was stored this session; others get it on their next refresh. */
   private indexed = new Set<string>();
+  /** Refreshes under way, by feed. */
+  private inflight = new Map<string, Promise<number>>();
 
   constructor(private readonly storage: RssStorage, private readonly fetchText: TextFetcher) {}
 
@@ -167,12 +169,30 @@ export class RssStore {
   async refresh(feedId: string): Promise<number> {
     const feed = this.lib.feeds.find((f) => f.id === feedId);
     if (!feed || feed.unfollowedAt || this.refreshing.has(feedId)) return 0;
+    const run = this.readFeed(feed);
+    this.inflight.set(feedId, run);
+    try {
+      return await run;
+    } finally {
+      this.inflight.delete(feedId);
+    }
+  }
+
+  /** Waits for refreshes of these feeds that are under way, so they can't undo a change. */
+  private async settle(ids: string[]) {
+    await Promise.all(ids.map((id) => this.inflight.get(id)?.catch(() => 0)));
+  }
+
+  private async readFeed(feed: RssFeed): Promise<number> {
+    const feedId = feed.id;
     this.refreshing.add(feedId);
     this.emit();
     let added = 0;
     let next: RssFeed;
     try {
       const res = await this.fetchText(feed.url);
+      // Unfollowed or deleted while it was being read: drop what came in.
+      if (!this.isLive(feedId)) return this.dropRefresh(feedId);
       const parsed = parseFeed(res.body, res.finalUrl || feed.url);
       const fresh = await this.merge(feed, parsed);
       added = fresh.length;
@@ -181,11 +201,24 @@ export class RssStore {
     } catch (e) {
       next = { ...feed, lastFetchedAt: now(), lastError: e instanceof Error ? e.message : String(e), failingSince: feed.failingSince ?? now() };
     }
+    if (!this.isLive(feedId)) return this.dropRefresh(feedId);
     await this.storage.saveFeeds([next]);
     this.lib.feeds = this.lib.feeds.map((f) => (f.id === feedId ? next : f));
     this.refreshing.delete(feedId);
     this.emit();
     return added;
+  }
+
+  /** Still here and followed. */
+  private isLive(feedId: string) {
+    const f = this.lib.feeds.find((x) => x.id === feedId);
+    return !!f && !f.unfollowedAt;
+  }
+
+  private dropRefresh(feedId: string) {
+    this.refreshing.delete(feedId);
+    this.emit();
+    return 0;
   }
 
   /** Reads every feed (or those not read for `olderThanMs`). Returns how many new articles came in. */
@@ -318,6 +351,7 @@ export class RssStore {
    */
   async unfollow(ids: string | string[]): Promise<number> {
     const want = new Set(typeof ids === 'string' ? [ids] : ids);
+    await this.settle([...want]);
     const feeds = this.lib.feeds.filter((f) => want.has(f.id));
     const keptBy = new Map<string, number>();
     for (const i of this.lib.items) if (want.has(i.feedId) && isKept(i)) keptBy.set(i.feedId, (keptBy.get(i.feedId) ?? 0) + 1);
@@ -353,6 +387,7 @@ export class RssStore {
   /** Removes feeds and every article from them, saved ones too. */
   async deleteFeeds(ids: string[]) {
     if (!ids.length) return;
+    await this.settle(ids);
     const want = new Set(ids);
     await this.storage.deleteFeeds(ids);
     this.lib.feeds = this.lib.feeds.filter((f) => !want.has(f.id));
