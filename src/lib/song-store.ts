@@ -56,7 +56,7 @@ export class SongStore {
   private lib: SongLibrary = { songs: [] };
   private listeners = new Set<() => void>();
   /** Called with what a delete removed (for the Trash). */
-  onRemoved?: (removed: Song[]) => void;
+  onRemoved?: (removed: Song[]) => void | Promise<void>;
   /** Called with the ids a restore brought back. */
   onRestored?: (ids: string[]) => void;
   fetching = new Set<string>();
@@ -226,10 +226,11 @@ export class SongStore {
     if (!ids.length) return [];
     const drop = new Set(ids);
     const removed = this.lib.songs.filter((x) => drop.has(x.id));
+    // Saved to the Trash first, so a failed save never loses the item.
+    if (!opts.quiet && removed.length) await this.onRemoved?.(removed);
     await this.storage.delete(ids);
     this.lib.songs = this.lib.songs.filter((x) => !drop.has(x.id));
     this.emit();
-    if (!opts.quiet && removed.length) this.onRemoved?.(removed);
     return removed;
   }
 

@@ -52,7 +52,7 @@ export class LinkStore {
   private lib: LinkLibrary = { links: [], categories: [], tags: [] };
   private listeners = new Set<() => void>();
   /** Called with what a delete removed (for the Trash). */
-  onRemoved?: (removed: Link[]) => void;
+  onRemoved?: (removed: Link[]) => void | Promise<void>;
   /** Called with the ids a restore brought back. */
   onRestored?: (ids: string[]) => void;
   private fetching = new Set<string>();
@@ -320,10 +320,11 @@ export class LinkStore {
   async deleteLinks(ids: string[], opts: { quiet?: boolean } = {}): Promise<Link[]> {
     const set = new Set(ids);
     const removed = this.lib.links.filter((l) => set.has(l.id));
+    // Saved to the Trash first, so a failed save never loses the item.
+    if (!opts.quiet && removed.length) await this.onRemoved?.(removed);
     await this.storage.deleteLinks(ids);
     this.lib.links = this.lib.links.filter((l) => !set.has(l.id));
     this.emit();
-    if (!opts.quiet && removed.length) this.onRemoved?.(removed);
     return removed;
   }
 

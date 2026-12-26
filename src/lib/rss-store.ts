@@ -50,7 +50,7 @@ export class RssStore {
   /** Refreshes under way, by feed. */
   private inflight = new Map<string, Promise<number>>();
   /** Called with each deleted feed and its saved articles (for the Trash). */
-  onRemoved?: (feed: RssFeed, items: RssItem[]) => void;
+  onRemoved?: (feed: RssFeed, items: RssItem[]) => void | Promise<void>;
   onRestored?: (ids: string[]) => void;
 
   constructor(private readonly storage: RssStorage, private readonly fetchText: TextFetcher) {}
@@ -395,23 +395,28 @@ export class RssStore {
     const feeds = this.lib.feeds.filter((f) => want.has(f.id));
     // Saved articles go to the Trash with their feed; the others come back when it's read again.
     const kept = this.lib.items.filter((i) => want.has(i.feedId) && isKept(i));
+    // Saved to the Trash first, so a failed save never loses the feed.
+    for (const f of feeds) await this.onRemoved?.(f, kept.filter((i) => i.feedId === f.id));
     await this.storage.deleteFeeds(ids);
     this.lib.feeds = this.lib.feeds.filter((f) => !want.has(f.id));
     this.lib.items = this.lib.items.filter((i) => !want.has(i.feedId));
     this.emit();
-    for (const f of feeds) this.onRemoved?.(f, kept.filter((i) => i.feedId === f.id));
   }
 
   /** Puts a deleted feed back, unfollowed if it was, with its saved articles. Returns false if it's here again already. */
   async restoreFeed(feed: RssFeed, items: RssItem[]): Promise<boolean> {
-    this.onRestored?.([feed.id]);
-    if (this.lib.feeds.some((f) => f.id === feed.id || sameUrl(f.url, feed.url))) return false;
+    if (this.lib.feeds.some((f) => f.id === feed.id || sameUrl(f.url, feed.url))) {
+      this.onRestored?.([feed.id]);
+      return false;
+    }
     await this.storage.saveFeeds([feed]);
     this.lib.feeds = [...this.lib.feeds, feed];
     const back = items.filter((i) => !this.lib.items.some((x) => x.id === i.id));
     if (back.length) await this.storage.saveItems(back);
     this.lib.items = [...this.lib.items, ...back];
     this.emit();
+    // Only now that it's back is its Trash copy dropped.
+    this.onRestored?.([feed.id]);
     return true;
   }
 

@@ -85,7 +85,7 @@ export class ReadStore {
   private lib: ReadLibrary = { items: [] };
   private listeners = new Set<() => void>();
   /** Called with what a delete removed (for the Trash). */
-  onRemoved?: (removed: ReadItem[]) => void;
+  onRemoved?: (removed: ReadItem[]) => void | Promise<void>;
   /** Called with the ids a restore brought back. */
   onRestored?: (ids: string[]) => void;
   /** Works being looked up right now. */
@@ -220,10 +220,11 @@ export class ReadStore {
     if (!ids.length) return [];
     const drop = new Set(ids);
     const removed = this.lib.items.filter((x) => drop.has(x.id));
+    // Saved to the Trash first, so a failed save never loses the item.
+    if (!opts.quiet && removed.length) await this.onRemoved?.(removed);
     await this.storage.delete(ids);
     this.lib.items = this.lib.items.filter((x) => !drop.has(x.id));
     this.emit();
-    if (!opts.quiet && removed.length) this.onRemoved?.(removed);
     return removed;
   }
 

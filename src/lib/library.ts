@@ -32,7 +32,7 @@ export class LibraryStore {
   private lib: Library = { bookmarks: [], categories: [], tags: [] };
   private listeners = new Set<() => void>();
   /** Called with what a delete removed (for the Trash). */
-  onRemoved?: (removed: Bookmark[]) => void;
+  onRemoved?: (removed: Bookmark[]) => void | Promise<void>;
   /** Called with the ids a restore brought back. */
   onRestored?: (ids: string[]) => void;
   private apiKey = '';
@@ -297,10 +297,11 @@ export class LibraryStore {
   async deleteBookmarks(ids: string[], opts: { quiet?: boolean } = {}): Promise<Bookmark[]> {
     const set = new Set(ids);
     const removed = this.lib.bookmarks.filter((b) => set.has(b.id));
+    // Saved to the Trash first, so a failed save never loses the item.
+    if (!opts.quiet && removed.length) await this.onRemoved?.(removed);
     await this.storage.deleteBookmarks(ids);
     this.lib.bookmarks = this.lib.bookmarks.filter((b) => !set.has(b.id));
     this.emit();
-    if (!opts.quiet && removed.length) this.onRemoved?.(removed);
     return removed;
   }
 

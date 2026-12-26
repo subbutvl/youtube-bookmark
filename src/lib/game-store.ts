@@ -68,7 +68,7 @@ export class GameStore {
   private lib: GameLibrary = { games: [] };
   private listeners = new Set<() => void>();
   /** Called with what a delete removed (for the Trash). */
-  onRemoved?: (removed: Game[]) => void;
+  onRemoved?: (removed: Game[]) => void | Promise<void>;
   /** Called with the ids a restore brought back. */
   onRestored?: (ids: string[]) => void;
   /** Games being looked up right now. */
@@ -215,10 +215,11 @@ export class GameStore {
     if (!ids.length) return [];
     const drop = new Set(ids);
     const removed = this.lib.games.filter((x) => drop.has(x.id));
+    // Saved to the Trash first, so a failed save never loses the item.
+    if (!opts.quiet && removed.length) await this.onRemoved?.(removed);
     await this.storage.delete(ids);
     this.lib.games = this.lib.games.filter((x) => !drop.has(x.id));
     this.emit();
-    if (!opts.quiet && removed.length) this.onRemoved?.(removed);
     return removed;
   }
 
