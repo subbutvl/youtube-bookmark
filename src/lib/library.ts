@@ -74,6 +74,12 @@ export class LibraryStore {
     return this.makeApi(this.apiKey).playlistItems(playlistId);
   }
 
+  /** Asks YouTube whether these bookmarks are still up. Needs an API key. */
+  async availability(bookmarks: Bookmark[]) {
+    if (!this.apiKey) throw new Error('Add your YouTube API key in Settings to check bookmarks.');
+    return this.makeApi(this.apiKey).availability(bookmarks.map((b) => ({ type: b.type, youtubeId: b.youtubeId })));
+  }
+
   async setApiKey(key: string) {
     await this.storage.setSetting(API_KEY_SETTING, key.trim());
     this.apiKey = key.trim() || this.envApiKey;

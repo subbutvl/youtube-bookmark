@@ -259,4 +259,41 @@ export class YouTubeApi {
     }
     return out;
   }
+
+  /**
+   * Whether each bookmark is still on YouTube, at 1 quota unit per 50 videos or playlists
+   * and 1 per channel. Keyed by `${type}:${youtubeId}`.
+   */
+  async availability(requests: MetadataRequest[]): Promise<Map<string, Availability>> {
+    const out = new Map<string, Availability>();
+    const ask = async (path: string, ids: string[], key: (id: string) => string) => {
+      for (const batch of chunks(ids, BATCH)) {
+        const body = await this.get(path, { part: 'status', id: batch.join(','), maxResults: '50' });
+        const found = new Map<string, any>((body.items ?? []).map((i: any) => [i.id, i.status ?? {}]));
+        for (const id of batch) out.set(key(id), availabilityOf(found.get(id)));
+      }
+    };
+    const vids = [...new Set(requests.filter((r) => r.type === 'video' || r.type === 'short').map((r) => r.youtubeId))];
+    await ask('videos', vids, (id) => `video:${id}`);
+    for (const r of requests) if (r.type === 'short') out.set(`short:${r.youtubeId}`, out.get(`video:${r.youtubeId}`) ?? 'removed');
+    await ask('playlists', [...new Set(requests.filter((r) => r.type === 'playlist').map((r) => r.youtubeId))], (id) => `playlist:${id}`);
+    const channels = requests.filter((r) => r.type === 'channel');
+    await ask('channels', [...new Set(channels.filter((r) => /^UC[\w-]{22}$/.test(r.youtubeId)).map((r) => r.youtubeId))], (id) => `channel:${id}`);
+    for (const r of channels) {
+      if (out.has(`channel:${r.youtubeId}`)) continue;
+      out.set(`channel:${r.youtubeId}`, (await this.channel(r.youtubeId)) ? 'ok' : 'removed');
+    }
+    return out;
+  }
+}
+
+/** ok, or why the bookmark no longer plays. */
+export type Availability = 'ok' | 'removed' | 'private';
+
+/** A videos/playlists/channels `status` part, or undefined when YouTube didn't return the id. */
+export function availabilityOf(status: { privacyStatus?: string; uploadStatus?: string } | undefined): Availability {
+  if (!status) return 'removed';
+  if (status.uploadStatus && ['deleted', 'failed', 'rejected'].includes(status.uploadStatus)) return 'removed';
+  if (status.privacyStatus === 'private') return 'private';
+  return 'ok';
 }

@@ -1,4 +1,5 @@
 mod backup;
+mod linkcheck;
 
 use serde::Serialize;
 use sqlx::sqlite::SqliteConnectOptions;
@@ -469,7 +470,7 @@ pub fn run() {
                 w.app_handle().exit(0);
             }
         })
-        .invoke_handler(tauri::generate_handler![read_text_file, write_text_file, read_legacy_db, show_channel_view, move_channel_view, close_channel_view, channel_view_nav, fetch_page, fetch_text, post_json, browser_bookmark_files, backup::backup_info, backup::set_backup_settings, backup::make_backup, backup::inspect_backup, backup::stage_restore, backup::take_restore_marker, backup::open_backup_folder, backup::restart_app])
+        .invoke_handler(tauri::generate_handler![read_text_file, write_text_file, read_legacy_db, show_channel_view, move_channel_view, close_channel_view, channel_view_nav, fetch_page, fetch_text, post_json, browser_bookmark_files, backup::backup_info, backup::set_backup_settings, backup::make_backup, backup::inspect_backup, backup::stage_restore, backup::take_restore_marker, backup::open_backup_folder, backup::restart_app, linkcheck::check_link])
         .run(tauri::generate_context!())
         .expect("error while running TubeMarks");
 }
