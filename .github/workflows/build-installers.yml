@@ -1,0 +1,62 @@
+# Builds the Windows and Mac installers and attaches them to a *draft* GitHub Release.
+# Draft releases are only visible to people with write access to the repo.
+# Run it from the Actions tab: "Build installers" > "Run workflow".
+#
+# No YouTube API key is built in: paste yours in the app under Settings after installing.
+name: Build installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/project-thread-8dt9q3
+
+concurrency:
+  group: build-installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ''
+          - platform: macos-latest # one universal app for Intel and Apple silicon Macs
+            args: '--target universal-apple-darwin'
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_YOUTUBE_API_KEY: ''
+        with:
+          tagName: v__VERSION__
+          releaseName: 'TubeMarks v__VERSION__'
+          releaseBody: |
+            Windows: download the `-setup.exe` (or the `.msi`). If SmartScreen warns, click "More info" then "Run anyway".
+            Mac (Intel and Apple silicon): download the `.dmg` and drag TubeMarks to Applications. The first time, open System Settings > Privacy & Security and click "Open Anyway".
+            After installing, paste your YouTube Data API key under Settings.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
