@@ -7,9 +7,6 @@ name: Build installers
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - claude/project-thread-8dt9q3
 
 concurrency:
   group: build-installers-${{ github.ref }}
