@@ -1,5 +1,7 @@
 /**
- * The starter list: about 250 English, 150 Tamil and 100 Hindi songs, chosen by hand for how well known and loved they are.
+ * The starter list, chosen by hand for how well known and loved the songs are: about 250 English, 150 Tamil and 100 Hindi songs;
+ * 50 each in Malayalam, Telugu, Spanish and Korean; and 150 independent (non-film) songs across languages.
+ * New songs go at the end: pressing "Add the starter list" again adds only the songs not saved yet.
  * One song per line: title | singers or band | year | language | genres | album or film | composer | Wikipedia article (when the name alone isn't enough).
  * Videos, covers, Spotify links and summaries are looked up after the import.
  */
@@ -499,4 +501,359 @@ Ae Watan|Arijit Singh, Sunidhi Chauhan|2018|hi|film|Raazi|Shankar–Ehsaan–Loy
 Tujhse Naraz Nahi Zindagi|Lata Mangeshkar|1983|hi|film|Masoom|R. D. Burman|
 Ek Pyar Ka Nagma Hai|Lata Mangeshkar, Mukesh|1972|hi|film|Shor|Laxmikant–Pyarelal|
 Mere Rang Mein Rangne Wali|S. P. Balasubrahmanyam|1989|hi|film|Maine Pyar Kiya|Raamlaxman|
+# Malayalam
+Jimikki Kammal|Vineeth Sreenivasan, Ranjith Unni|2017|ml|film|Velipadinte Pusthakam|Shaan Rahman|
+Malare|Vijay Yesudas|2015|ml|film|Premam|Rajesh Murugesan|
+Aluva Puzhayude|Vineeth Sreenivasan|2015|ml|film|Premam|Rajesh Murugesan|
+Kalippu|Murali Gopy|2015|ml|film|Premam|Rajesh Murugesan|
+Anuraagathin Velayil|Vineeth Sreenivasan|2012|ml|film|Thattathin Marayathu|Shaan Rahman|
+Muthuchippi Poloru|Sachin Warrier, Remya Nambeesan|2012|ml|film|Thattathin Marayathu|Shaan Rahman|
+Thumbi Vaa|S. Janaki|1982|ml|film|Olangal|Ilaiyaraaja|
+Harivarasanam|K. J. Yesudas|1975|ml|film devo|Swamy Ayyappan|G. Devarajan|
+Pramadavanam|K. J. Yesudas|1990|ml|film classical|His Highness Abdullah|Raveendran|
+Pavizha Mazha|K. S. Harisankar|2019|ml|film|Athiran|P. S. Jayhari|
+Jeevamshamayi|K. S. Harisankar, Shreya Ghoshal|2018|ml|film|Theevandi|Kailas Menon|
+Kudukku|Vineeth Sreenivasan, Neha Nair|2019|ml|film|Love Action Drama|Shaan Rahman|
+Uyiril Thodum|Sooraj Santhosh, Anne Amie|2019|ml|film|Kumbalangi Nights|Sushin Shyam|
+Cherathukal|Sithara Krishnakumar|2019|ml|film|Kumbalangi Nights|Sushin Shyam|
+Illuminati|Dabzee|2024|ml|film hiphop|Aavesham|Sushin Shyam|
+Kuthanthram|Vedan|2024|ml|film hiphop|Manjummel Boys|Sushin Shyam|
+Ente Khalbile|Vineeth Sreenivasan|2006|ml|film|Classmates|Alex Paul|
+Kaathirunnu|Shreya Ghoshal|2015|ml|film|Ennu Ninte Moideen|M. Jayachandran|
+Sharadambaram|K. S. Chithra|2015|ml|film|Ennu Ninte Moideen|M. Jayachandran|
+Manikya Malaraya Poovi|Vineeth Sreenivasan|2018|ml|film|Oru Adaar Love|Shaan Rahman|
+Mizhiyil Ninnum|Shahabaz Aman|2017|ml|film|Mayaanadhi|Rex Vijayan|
+Pinneyum Pinneyum|K. J. Yesudas|2000|ml|film|Krishnagudiyil Oru Pranayakalathu|Vidyasagar|
+Ethrayo Janmamay|Srinivas, Sujatha|1998|ml|film|Summer in Bethlehem|Vidyasagar|
+Anuraga Vilochananayi|Shreya Ghoshal, V. Sreekumar|2009|ml|film|Neelathamara|Vidyasagar|
+Oru Murai Vanthu Parthaya|K. S. Chithra|1993|ml|film|Manichitrathazhu|M. G. Radhakrishnan|
+Pazhamthamizh Pattizhayum|K. J. Yesudas|1993|ml|film|Manichitrathazhu|M. G. Radhakrishnan|
+Kayamboo Kannil Vidarum|K. J. Yesudas|1969|ml|film|Nadhi|G. Devarajan|
+Manjalayil Mungi Thorthi|P. Jayachandran|1966|ml|film|Kalithozhan|G. Devarajan|
+Kadalinakkare Ponore|K. J. Yesudas|1965|ml|film|Chemmeen|Salil Chowdhury|
+Manasa Maine Varu|Manna Dey|1965|ml|film|Chemmeen|Salil Chowdhury|
+Pennale Pennale|K. J. Yesudas, P. Leela|1965|ml|film|Chemmeen|Salil Chowdhury|
+Thamasamenthe Varuvan|K. J. Yesudas|1964|ml|film|Bhargavi Nilayam|M. S. Baburaj|
+Hridayathin Madhupathram|K. J. Yesudas|1968|ml|film|Karthika|M. S. Baburaj|
+Pranasakhi Njan|K. P. Udayabhanu|1967|ml|film|Pareeksha|M. S. Baburaj|
+Arikil Nee Undayirunnenkil|K. J. Yesudas|1987|ml|film|Nee Ethra Dhanya|G. Devarajan|
+Aayiram Kannumai|K. J. Yesudas|1984|ml|film|Nokkethadhoorathu Kannum Nattu|Jerry Amaldev|
+Melle Melle Mukhapadam|K. J. Yesudas|1987|ml|film|Oru Minnaminunginte Nurunguvettam|Johnson|
+Kanneer Poovinte|K. J. Yesudas|1989|ml|film|Kireedam|Johnson|
+Rajahamsame|K. S. Chithra|1993|ml|film|Chamayam|Johnson|
+Paadam Pootha Kaalam|M. G. Sreekumar|1988|ml|film|Chithram|Kannur Rajan|
+Nilaavinte Neelabhasma|M. G. Sreekumar|1995|ml|film|Agnidevan|M. G. Radhakrishnan|
+Kaarmukil Varnante Chundil|K. S. Chithra|2002|ml|film|Nandanam|Raveendran|
+Vaathilil Aa Vaathilil|Haricharan|2012|ml|film|Ustad Hotel|Gopi Sundar|
+Chundari Penne|Dulquer Salmaan|2015|ml|film|Charlie|Gopi Sundar|
+Mazhaneer Thullikal|Unni Menon|2011|ml|film|Beautiful|Ratheesh Vegha|
+Nee Himamazhayayi|K. S. Harisankar, Nithya Mammen|2019|ml|film|Edakkad Battalion 06|Kailas Menon|
+Darshana|Hesham Abdul Wahab, Darshana Rajendran|2021|ml|film|Hridayam|Hesham Abdul Wahab|
+Onakka Munthiri|Divya Vineeth|2022|ml|film|Hridayam|Hesham Abdul Wahab|
+Mazha Kondu Mathram|Vijay Yesudas|2012|ml|film|Spirit|Shahabaz Aman|
+Anuragini Ithaa|K. J. Yesudas|1986|ml|film|Oru Kudakeezhil|Johnson|
+# Telugu
+Naatu Naatu|Rahul Sipligunj, Kaala Bhairava|2022|te|film|RRR|M. M. Keeravani|
+Dosti|Hemachandra|2022|te|film|RRR|M. M. Keeravani|
+Komuram Bheemudo|Kaala Bhairava|2022|te|film|RRR|M. M. Keeravani|
+Saahore Baahubali|Daler Mehndi, M. M. Keeravani|2017|te|film|Baahubali 2: The Conclusion|M. M. Keeravani|
+Dheevara|Ramya Behara, Deepu|2015|te|film|Baahubali: The Beginning|M. M. Keeravani|
+Manohari|Mohana Bhogaraju, Revanth|2015|te|film|Baahubali: The Beginning|M. M. Keeravani|
+Saami Saami|Mounika Yadav|2021|te|film|Pushpa: The Rise|Devi Sri Prasad|
+Srivalli|Sid Sriram|2021|te|film|Pushpa: The Rise|Devi Sri Prasad|
+Oo Antava|Indravathi Chauhan|2021|te|film|Pushpa: The Rise|Devi Sri Prasad|
+Pushpa Pushpa|Nakash Aziz, Deepak Blue|2024|te|film|Pushpa 2: The Rule|Devi Sri Prasad|
+Sooseki|Shreya Ghoshal|2024|te|film|Pushpa 2: The Rule|Devi Sri Prasad|
+Butta Bomma|Armaan Malik|2020|te|film|Ala Vaikunthapurramuloo|Thaman S|
+Samajavaragamana|Sid Sriram|2019|te|film|Ala Vaikunthapurramuloo|Thaman S|
+Ramuloo Ramulaa|Anurag Kulkarni, Mangli|2019|te|film|Ala Vaikunthapurramuloo|Thaman S|
+Inkem Inkem Inkem Kaavaale|Sid Sriram|2018|te|film|Geetha Govindam|Gopi Sundar|
+Vachindamma|Sid Sriram|2018|te|film|Geetha Govindam|Gopi Sundar|
+Kalaavathi|Sid Sriram|2022|te|film|Sarkaru Vaari Paata|Thaman S|
+Kurchi Madathapetti|Sahithi Chaganti, Sri Krishna|2024|te|film|Guntur Kaaram|Thaman S|
+Dum Masala|Sanjith Hegde|2024|te|film|Guntur Kaaram|Thaman S|
+Neeli Neeli Aakasam|Sid Sriram, Sunitha|2020|te|film|30 Rojullo Preminchadam Ela|Anup Rubens|
+Undiporaadhey|Sid Sriram|2018|te|film|Hushaaru|Radhan|
+Saranga Dariya|Mangli|2021|te|film folk|Love Story|Pawan Ch|
+Nee Kannu Neeli Samudram|Javed Ali|2021|te|film|Uppena|Devi Sri Prasad|
+Aa Ante Amalapuram|Malathy|2004|te|film|Aarya|Devi Sri Prasad|
+Vintunnava|Karthik, Shreya Ghoshal|2010|te|film|Ye Maaya Chesave|A. R. Rahman|
+Kundanapu Bomma|Benny Dayal, Kalyani Menon|2010|te|film|Ye Maaya Chesave|A. R. Rahman|
+Inthandham|S. P. Charan|2022|te|film|Sita Ramam|Vishal Chandrashekhar|
+Oh Sita Hey Rama|S. P. Charan, Ramya Behara|2022|te|film|Sita Ramam|Vishal Chandrashekhar|
+Kaanunna Kalyanam|Anurag Kulkarni, Sinduri|2022|te|film|Sita Ramam|Vishal Chandrashekhar|
+Maate Vinadhuga|Sid Sriram|2018|te|film|Taxiwaala|Jakes Bejoy|
+Vachinde|Madhu Priya, Ramky|2017|te|film folk|Fidaa|Shakthikanth Karthick|
+Rangamma Mangamma|M. M. Manasi|2018|te|film folk|Rangasthalam|Devi Sri Prasad|
+Jigelu Rani|Rela Kumar, Ganta Venkata Lakshmi|2018|te|film|Rangasthalam|Devi Sri Prasad|
+Entha Sakkagunnave|Devi Sri Prasad|2018|te|film|Rangasthalam|Devi Sri Prasad|
+Seeti Maar|Jaspreet Jasz, Rita|2017|te|film|Duvvada Jagannadham|Devi Sri Prasad|
+Mind Block|Blaaze, Ranina Reddy|2020|te|film|Sarileru Neekevvaru|Devi Sri Prasad|
+Chuttamalle|Shilpa Rao|2024|te|film|Devara: Part 1|Anirudh Ravichander|
+Daavudi|Nakash Aziz, Ramya Behara|2024|te|film|Devara: Part 1|Anirudh Ravichander|
+Hoyna Hoyna|Inno Genga|2019|te|film|Nani's Gang Leader|Anirudh Ravichander|
+Adhento Gaani Vunnapaatuga|Anirudh Ravichander|2019|te|film|Jersey|Anirudh Ravichander|
+Priyathama Priyathama|Chinmayi|2019|te|film|Majili|Gopi Sundar|
+Chitti|Ram Miriyala|2021|te|film|Jathi Ratnalu|Radhan|
+Nijame Ne Chebutunna|Sid Sriram|2023|te|film|Ooru Peru Bhairavakona|Shekar Chandra|
+Samayama|Anurag Kulkarni, Sithara Krishnakumar|2023|te|film|Hi Nanna|Hesham Abdul Wahab|
+Mounamelanoyi|S. P. Balasubrahmanyam, S. Janaki|1983|te|film|Saagara Sangamam|Ilaiyaraaja|
+Vedam Anuvanuvuna|S. P. Balasubrahmanyam|1983|te|film classical|Saagara Sangamam|Ilaiyaraaja|
+Shankara Nadasarirapara|S. P. Balasubrahmanyam|1980|te|film classical|Sankarabharanam|K. V. Mahadevan|
+Omkara Nadanusandhanam|S. P. Balasubrahmanyam, S. Janaki|1980|te|film classical|Sankarabharanam|K. V. Mahadevan|
+Maate Mantramu|S. P. Balasubrahmanyam, S. P. Sailaja|1981|te|film|Seethakoka Chilaka|Ilaiyaraaja|
+Abbanee Teeyani Debba|S. P. Balasubrahmanyam, K. S. Chithra|1990|te|film|Jagadeka Veerudu Athiloka Sundari|Ilaiyaraaja|
+# Spanish
+La Bamba|Ritchie Valens|1958|es|latin rock|||
+Oye Como Va|Santana|1970|es|latin rock|Abraxas||
+Gracias a la Vida|Violeta Parra|1966|es|folk latin|||
+Sabor a Mí|Eydie Gormé and Trío Los Panchos|1964|es|latin|||
+Vivir Así Es Morir de Amor|Camilo Sesto|1978|es|pop latin|||
+Como la Flor|Selena|1987|es|latin|||
+Bidi Bidi Bom Bom|Selena|1994|es|latin pop|Amor Prohibido||
+Persiana Americana|Soda Stereo|1986|es|rock|Signos||
+De Música Ligera|Soda Stereo|1990|es|rock|Canción Animal||
+Rayando el Sol|Maná|1990|es|rock latin|Falta Amor||
+Clavado en un Bar|Maná|1997|es|rock latin|Sueños Líquidos||
+Corazón Espinado|Santana feat. Maná|1999|es|latin rock|Supernatural||
+La Flaca|Jarabe de Palo|1996|es|rock latin|La Flaca||
+Corazón Partío|Alejandro Sanz|1997|es|pop latin|Más||
+Chan Chan|Buena Vista Social Club|1997|es|latin folk|Buena Vista Social Club||
+La Vida Es un Carnaval|Celia Cruz|1998|es|latin|Mi Vida Es Cantar||
+Estoy Aquí|Shakira|1995|es|pop latin|Pies Descalzos||
+Ojos Así|Shakira|1998|es|pop latin|Dónde Están los Ladrones?||
+Suerte|Shakira|2001|es|pop latin|Servicio de Lavandería||
+La Tortura|Shakira feat. Alejandro Sanz|2005|es|pop latin|Fijación Oral, Vol. 1||
+A Dios le Pido|Juanes|2002|es|pop latin|Un Día Normal||
+La Camisa Negra|Juanes|2005|es|pop latin|Mi Sangre||
+Me Enamora|Juanes|2007|es|pop latin|La Vida... Es Un Ratico||
+Color Esperanza|Diego Torres|2001|es|pop latin|Un Mundo Diferente||
+Rosas|La Oreja de Van Gogh|2003|es|pop|Lo Que te Conté Mientras te Hacías la Dormida||
+Obsesión|Aventura|2002|es|latin|We Broke the Rules||
+Gasolina|Daddy Yankee|2004|es|latin hiphop|Barrio Fino||
+Valió la Pena|Marc Anthony|2004|es|latin|Valió la Pena||
+Danza Kuduro|Don Omar feat. Lucenzo|2010|es|latin elec|Meet the Orphans||
+Propuesta Indecente|Romeo Santos|2013|es|latin|Fórmula, Vol. 2||
+Vivir Mi Vida|Marc Anthony|2013|es|latin|3.0||
+Bailando|Enrique Iglesias feat. Descemer Bueno and Gente de Zona|2014|es|latin pop|Sex and Love||
+Chantaje|Shakira feat. Maluma|2016|es|latin pop|El Dorado||
+Felices los 4|Maluma|2017|es|latin pop|F.A.M.E.||
+Mi Gente|J Balvin and Willy William|2017|es|latin elec|Vibras||
+Dura|Daddy Yankee|2018|es|latin|||
+Malamente|Rosalía|2018|es|latin pop|El Mal Querer||
+Con Calma|Daddy Yankee feat. Snow|2019|es|latin|||
+Tusa|Karol G and Nicki Minaj|2019|es|latin pop|KG0516||
+Dákiti|Bad Bunny and Jhay Cortez|2020|es|latin elec|El Último Tour del Mundo||
+Hawái|Maluma|2020|es|latin pop|Papi Juancho||
+Bichota|Karol G|2020|es|latin|KG0516||
+Me Porto Bonito|Bad Bunny and Chencho Corleone|2022|es|latin|Un Verano Sin Ti||
+Tití Me Preguntó|Bad Bunny|2022|es|latin|Un Verano Sin Ti||
+Provenza|Karol G|2022|es|latin pop|Mañana Será Bonito||
+Despechá|Rosalía|2022|es|latin pop|Motomami||
+La Bachata|Manuel Turizo|2022|es|latin|2000||
+Quevedo: Bzrp Music Sessions, Vol. 52|Bizarrap and Quevedo|2022|es|elec latin|||
+Shakira: Bzrp Music Sessions, Vol. 53|Bizarrap and Shakira|2023|es|elec latin|||
+Ella Baila Sola|Eslabon Armado and Peso Pluma|2023|es|latin folk|Desvelado||
+# Korean
+Tell Me|Wonder Girls|2007|ko|pop|The Wonder Years||
+Haru Haru|Big Bang|2008|ko|pop|Stand Up||
+Gee|Girls' Generation|2009|ko|pop|Gee||
+Sorry, Sorry|Super Junior|2009|ko|pop elec|Sorry, Sorry||
+Ring Ding Dong|Shinee|2009|ko|pop|2009, Year of Us||
+Good Day|IU|2010|ko|pop|Real||
+I Am the Best|2NE1|2011|ko|pop elec|2NE1||
+Fantastic Baby|Big Bang|2012|ko|pop elec|Alive||
+Cherry Blossom Ending|Busker Busker|2012|ko|indie folk|Busker Busker 1st Album||
+Gentleman|Psy|2013|ko|pop elec|||
+Growl|Exo|2013|ko|pop|XOXO||
+Bang Bang Bang|Big Bang|2015|ko|pop hiphop|Made||
+Boombayah|Blackpink|2016|ko|pop hiphop|Square One||
+Cheer Up|Twice|2016|ko|pop|Page Two||
+TT|Twice|2016|ko|pop|Twicecoaster: Lane 1||
+Very Nice|Seventeen|2016|ko|pop|Love & Letter Repackage||
+Blood Sweat & Tears|BTS|2016|ko|pop elec|Wings||
+Spring Day|BTS|2017|ko|pop|You Never Walk Alone||
+DNA|BTS|2017|ko|pop elec|Love Yourself: Her||
+Red Flavor|Red Velvet|2017|ko|pop|The Red Summer||
+Through the Night|IU|2017|ko|pop folk|Palette||
+Ddu-Du Ddu-Du|Blackpink|2018|ko|pop hiphop|Square Up||
+Fake Love|BTS|2018|ko|pop|Love Yourself: Tear||
+Idol|BTS|2018|ko|pop elec|Love Yourself: Answer||
+What Is Love?|Twice|2018|ko|pop|What Is Love?||
+Love Shot|Exo|2018|ko|pop rnb|Love Shot||
+Kill This Love|Blackpink|2019|ko|pop|Kill This Love||
+Boy with Luv|BTS feat. Halsey|2019|ko|pop|Map of the Soul: Persona||
+Fancy|Twice|2019|ko|pop|Fancy You||
+Psycho|Red Velvet|2019|ko|pop rnb|The ReVe Festival: Finale||
+Blueming|IU|2019|ko|pop rock|Love Poem||
+How Can I Love the Heartbreak, You're the One I Love|AKMU|2019|ko|pop folk|Sailing||
+How You Like That|Blackpink|2020|ko|pop hiphop|The Album||
+Lovesick Girls|Blackpink|2020|ko|pop|The Album||
+Eight|IU feat. Suga|2020|ko|pop rock|||
+God's Menu|Stray Kids|2020|ko|pop hiphop|Go Live||
+Next Level|Aespa|2021|ko|pop elec|||
+Tomboy|(G)I-dle|2022|ko|pop rock|I Never Die||
+Love Dive|Ive|2022|ko|pop|Love Dive||
+Antifragile|Le Sserafim|2022|ko|pop elec|Antifragile||
+Hype Boy|NewJeans|2022|ko|pop|New Jeans||
+Ditto|NewJeans|2022|ko|pop|OMG||
+Pink Venom|Blackpink|2022|ko|pop hiphop|Born Pink||
+Maniac|Stray Kids|2022|ko|pop hiphop|Oddinary||
+OMG|NewJeans|2023|ko|pop rnb|OMG||OMG (NewJeans song)
+I Am|Ive|2023|ko|pop|I've Ive||
+Queencard|(G)I-dle|2023|ko|pop|I Feel||
+Super|Seventeen|2023|ko|pop|FML||
+Like Crazy|Jimin|2023|ko|pop elec|Face||
+Supernova|Aespa|2024|ko|pop elec|Armageddon||
+# Independent (not from films), across languages
+O Sanam|Lucky Ali|1996|hi|indie pop|Sunoh||
+Dooba Dooba|Silk Route|1998|hi|indie rock|Boondein||
+Maaeri|Euphoria|2000|hi|indie rock|Phir Dhoom||
+Kandisa|Indian Ocean|2000|hi|indie rock folk|Kandisa||
+Tunak Tunak Tun|Daler Mehndi|1998|pa|indie pop|Tunak Tunak Tun||
+Dil Dil Pakistan|Vital Signs|1987|ur|indie pop|Vital Signs 1||
+Sayonee|Junoon|1997|ur|indie rock ghazal|Azadi||
+Tajdar-e-Haram|Atif Aslam|2015|ur|indie devo ghazal|Coke Studio Season 8||
+Afreen Afreen|Rahat Fateh Ali Khan, Momina Mustehsan|2016|ur|indie ghazal|Coke Studio Season 9||
+Kana Yaari|Kaifi Khalil, Eva B, Abdul Wahab Bugti|2021|ur|indie folk|Coke Studio Season 14||
+Pasoori|Ali Sethi, Shae Gill|2022|pa|indie pop|Coke Studio Season 14||
+Tu Jhoom|Naseebo Lal, Abida Parveen|2022|ur|indie ghazal|Coke Studio Season 14||
+Choo Lo|The Local Train|2015|hi|indie rock|Aalas Ka Pedh||
+Aaoge Tum Kabhi|The Local Train|2015|hi|indie rock|Aalas Ka Pedh||
+Kasoor|Prateek Kuhad|2018|hi|indie folk|cold/mess||
+cold/mess|Prateek Kuhad|2018|en|indie folk|cold/mess||
+Baarishein|Anuv Jain|2019|hi|indie folk|||
+Husn|Anuv Jain|2023|hi|indie folk|||
+Udd Gaye|Ritviz|2017|hi|indie elec|||
+Liggi|Ritviz|2018|hi|indie elec|||
+Mysore Se Aayi|Raghu Dixit|2008|hi|indie folk|Raghu Dixit||
+Laung Gawacha|Nucleya feat. Avneet Khurmi|2016|pa|indie elec|Raja Baja||
+Brown Munde|AP Dhillon, Gurinder Gill, Shinda Kahlon|2020|pa|indie hiphop|||
+Excuses|AP Dhillon, Gurinder Gill|2020|pa|indie pop|||
+So High|Sidhu Moose Wala|2017|pa|indie hiphop|||
+Lover|Diljit Dosanjh|2021|pa|indie pop|Moonchild Era||Lover (Diljit Dosanjh song)
+Big Dawgs|Hanumankind feat. Kalmi|2024|en|indie hiphop|||
+Fish Rock|Thaikkudam Bridge|2013|ml|indie rock folk|||
+Navarasam|Thaikkudam Bridge|2015|ml|indie rock|Navarasam||
+Nada Nada|Avial|2008|ml|indie rock|Avial||
+Sundariye Vaa|Franco|2004|ml|indie pop|Chembakame||
+Where Is My Mind?|Pixies|1988|en|indie rock|Surfer Rosa||
+Teen Age Riot|Sonic Youth|1988|en|indie rock|Daydream Nation||
+Cut Your Hair|Pavement|1994|en|indie rock|Crooked Rain, Crooked Rain||
+In the Aeroplane Over the Sea|Neutral Milk Hotel|1998|en|indie folk|In the Aeroplane Over the Sea||
+New Slang|The Shins|2001|en|indie rock|Oh, Inverted World||
+Last Nite|The Strokes|2001|en|indie rock|Is This It||
+Reptilia|The Strokes|2004|en|indie rock|Room on Fire||
+Obstacle 1|Interpol|2002|en|indie rock|Turn On the Bright Lights||
+Maps|Yeah Yeah Yeahs|2003|en|indie rock|Fever to Tell||
+Such Great Heights|The Postal Service|2003|en|indie elec|Give Up||
+Heartbeats|José González|2003|en|indie folk|Veneer||
+Take Me Out|Franz Ferdinand|2004|en|indie rock|Franz Ferdinand||
+Float On|Modest Mouse|2004|en|indie rock|Good News for People Who Love Bad News||
+Wake Up|Arcade Fire|2004|en|indie rock|Funeral||Wake Up (Arcade Fire song)
+I'd Rather Dance with You|Kings of Convenience|2004|en|indie folk|Riot on an Empty Street||
+I Bet You Look Good on the Dancefloor|Arctic Monkeys|2005|en|indie rock|Whatever People Say I Am, That's What I'm Not||
+Chicago|Sufjan Stevens|2005|en|indie folk|Illinois||Chicago (Sufjan Stevens song)
+I Will Follow You into the Dark|Death Cab for Cutie|2005|en|indie rock|Plans||
+Young Folks|Peter Bjorn and John|2006|en|indie pop|Writer's Block||
+Samson|Regina Spektor|2006|en|indie pop|Begin to Hope||
+505|Arctic Monkeys|2007|en|indie rock|Favourite Worst Nightmare||
+1234|Feist|2007|en|indie pop|The Reminder||
+All My Friends|LCD Soundsystem|2007|en|indie elec|Sound of Silver||
+Flightless Bird, American Mouth|Iron & Wine|2007|en|indie folk|The Shepherd's Dog||
+Skinny Love|Bon Iver|2008|en|indie folk|For Emma, Forever Ago||
+White Winter Hymnal|Fleet Foxes|2008|en|indie folk|Fleet Foxes||
+A-Punk|Vampire Weekend|2008|en|indie rock|Vampire Weekend||
+Electric Feel|MGMT|2008|en|indie elec|Oracular Spectacular||
+Kids|MGMT|2008|en|indie elec|Oracular Spectacular||Kids (MGMT song)
+Sleepyhead|Passion Pit|2008|en|indie elec|Chunk of Change||
+Dog Days Are Over|Florence and the Machine|2008|en|indie pop|Lungs||
+Two Weeks|Grizzly Bear|2009|en|indie rock|Veckatimest||
+Home|Edward Sharpe and the Magnetic Zeros|2009|en|indie folk|Up from Below||Home (Edward Sharpe and the Magnetic Zeros song)
+Crystalised|The xx|2009|en|indie|xx||
+Feel It All Around|Washed Out|2009|en|indie elec|Life of Leisure||
+Alors on danse|Stromae|2009|fr|elec indie|Cheese||
+Bloodbuzz Ohio|The National|2010|en|indie rock|High Violet||
+The Suburbs|Arcade Fire|2010|en|indie rock|The Suburbs||The Suburbs (song)
+Bloom|The Paper Kites|2010|en|indie folk|Woodland||
+Holocene|Bon Iver|2011|en|indie folk|Bon Iver, Bon Iver||
+Midnight City|M83|2011|en|indie elec|Hurry Up, We're Dreaming||
+What You Know|Two Door Cinema Club|2011|en|indie rock|Tourist History||
+Shuffle|Bombay Bicycle Club|2011|en|indie rock|A Different Kind of Fix||
+Little Talks|Of Monsters and Men|2011|en|indie folk|My Head Is an Animal||
+Breezeblocks|Alt-J|2012|en|indie rock|An Awesome Wave||
+Thinkin Bout You|Frank Ocean|2012|en|rnb indie|Channel Orange||
+Sweater Weather|The Neighbourhood|2012|en|indie rock|I Love You.||
+Chocolate|The 1975|2013|en|indie rock|The 1975||Chocolate (The 1975 song)
+My Number|Foals|2013|en|indie rock|Holy Fire||
+Avant Gardener|Courtney Barnett|2013|en|indie rock|The Double EP: A Sea of Split Peas||
+Easy Easy|King Krule|2013|en|indie rock|6 Feet Beneath the Moon||
+Freaks|Surf Curse|2013|en|indie rock|Buds||
+Papaoutai|Stromae|2013|fr|elec indie|Racine carrée||
+Chamber of Reflection|Mac DeMarco|2014|en|indie rock|Salad Days||
+Archie, Marry Me|Alvvays|2014|en|indie pop|Alvvays||
+Tilted|Christine and the Queens|2014|en|indie pop elec|Chaleur humaine||
+Wi Ing Wi Ing|Hyukoh|2014|ko|indie rock|20||
+The Less I Know the Better|Tame Impala|2015|en|indie rock|Currents||
+Let It Happen|Tame Impala|2015|en|indie rock|Currents||
+Space Song|Beach House|2015|en|indie|Depression Cherry||
+Anchor|Novo Amor|2015|en|indie folk|Woodgate, NY||
+Hasta la Raíz|Natalia Lafourcade|2015|es|indie pop latin|Hasta la Raíz||
+Tu Falta de Querer|Mon Laferte|2015|es|indie latin|Mon Laferte, Vol. 1||
+Somebody Else|The 1975|2016|en|indie pop|I Like It When You Sleep, for You Are So Beautiful yet So Unaware of It||
+Pink + White|Frank Ocean|2016|en|rnb indie|Blonde||
+Get You|Daniel Caesar feat. Kali Uchis|2016|en|rnb indie|Freudian||
+Jungle|Tash Sultana|2016|en|indie rock|Notion||
+Drunk Drivers/Killer Whales|Car Seat Headrest|2016|en|indie rock|Teens of Denial||
+Best Part|Daniel Caesar feat. H.E.R.|2017|en|rnb indie|Freudian||
+Motion Sickness|Phoebe Bridgers|2017|en|indie folk|Stranger in the Alps||
+Pretty Girl|Clairo|2017|en|indie pop|diary 001||
+Apocalypse|Cigarettes After Sex|2017|en|indie|Cigarettes After Sex||
+Loving Is Easy|Rex Orange County|2017|en|indie pop|Apricot Princess||
+Everytime|Boy Pablo|2017|en|indie pop|Roy Pablo||
+Goodie Bag|Still Woozy|2017|en|indie pop|||
+Coffee|Beabadoobee|2017|en|indie folk|Patched Up||
+Mystery of Love|Sufjan Stevens|2017|en|indie folk|Call Me by Your Name||
+Don't Delete the Kisses|Wolf Alice|2017|en|indie rock|Visions of a Life||
+Lo Que Siento|Cuco|2017|es|indie pop|Wannabewithu||
+Washing Machine Heart|Mitski|2018|en|indie rock|Be the Cowboy||
+Pristine|Snail Mail|2018|en|indie rock|Lush||
+we fell in love in october|girl in red|2018|en|indie pop|||
+Can I Call You Tonight?|Dayglow|2018|en|indie pop|Fuzzybrain||
+Slow Dancing in the Dark|Joji|2018|en|rnb indie|Ballads 1||
+Show Me How|Men I Trust|2018|en|indie pop|Oncle Jazz||
+Maria También|Khruangbin|2018|instr|indie rock|Con Todo El Mundo||
+Sofia|Clairo|2019|en|indie pop|Immunity||
+Not|Big Thief|2019|en|indie rock|Two Hands||
+Are You Bored Yet?|Wallows feat. Clairo|2019|en|indie rock|Nothing Happens||
+Balance ton quoi|Angèle|2019|fr|indie pop|Brol||
+For Lovers Who Hesitate|Jannabi|2019|ko|indie rock|Legend||
+Yoru ni Kakeru|Yoasobi|2019|ja|pop elec indie|||
+Kyoto|Phoebe Bridgers|2020|en|indie rock|Punisher||
+Black Dog|Arlo Parks|2020|en|indie pop|||
+Shinunoga E-Wa|Fujii Kaze|2020|ja|pop rnb indie|Help Ever Hurt Never||
+Be Sweet|Japanese Breakfast|2021|en|indie pop|Jubilee||
+Chaise Longue|Wet Leg|2021|en|indie rock|Wet Leg||
+Bad Habit|Steve Lacy|2022|en|indie rnb|Gemini Rights||
+Stick Season|Noah Kahan|2022|en|indie folk|Stick Season||
+ceilings|Lizzy McAlpine|2022|en|indie folk|Five Seconds Flat||
+Not Strong Enough|Boygenius|2023|en|indie rock|The Record||
+Glue Song|Beabadoobee|2023|en|indie pop|This Is How Tomorrow Moves||
+My Love Mine All Mine|Mitski|2023|en|indie folk|The Land Is Inhospitable and So Are We||
+Starburster|Fontaines D.C.|2024|en|indie rock|Romance||
+Hoppípolla|Sigur Rós|2005|is|indie rock|Takk...||
+Labios Rotos|Zoé|2011|es|indie rock latin|MTV Unplugged/Música de Fondo||
+Eres|Café Tacvba|2003|es|indie rock latin|Cuatro Caminos||
+Jo Tum Mere Ho|Anuv Jain|2024|hi|indie folk|||
+295|Sidhu Moose Wala|2022|pa|indie hiphop|||295 (song)
+Kaantha|Masala Coffee|2014|ml|indie folk|||
+Intro|The xx|2009|instr|indie|xx||Intro (The xx song)
+Nights|Frank Ocean|2016|en|rnb indie|Blonde||Nights (Frank Ocean song)
+Retrograde|James Blake|2013|en|indie elec|Overgrown||
+Lua|Bright Eyes|2005|en|indie folk|I'm Wide Awake, It's Morning||
+Naive|The Kooks|2006|en|indie rock|Inside In/Inside Out||
+Fluorescent Adolescent|Arctic Monkeys|2007|en|indie rock|Favourite Worst Nightmare||
+Hey There Delilah|Plain White T's|2006|en|indie pop|All That We Needed||
+Kahani Suno 2.0|Kaifi Khalil|2024|ur|indie pop|||
+Jhol|Maanu, Annural Khalid|2024|ur|indie pop|Coke Studio Season 15||
 `;

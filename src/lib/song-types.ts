@@ -10,7 +10,7 @@ export type SongGenre = keyof typeof SONG_GENRES;
 /** Languages a song can be in (ISO 639-1); any other code shows as typed. */
 export const LANGUAGES: Record<string, string> = {
   en: 'English', ta: 'Tamil', hi: 'Hindi', te: 'Telugu', ml: 'Malayalam', kn: 'Kannada', bn: 'Bengali', pa: 'Punjabi', mr: 'Marathi',
-  ur: 'Urdu', es: 'Spanish', pt: 'Portuguese', fr: 'French', it: 'Italian', de: 'German', ko: 'Korean', ja: 'Japanese', ar: 'Arabic',
+  ur: 'Urdu', es: 'Spanish', pt: 'Portuguese', fr: 'French', it: 'Italian', de: 'German', ko: 'Korean', ja: 'Japanese', ar: 'Arabic', is: 'Icelandic',
   instr: 'Instrumental',
 };
 export const languageLabel = (code: string) => LANGUAGES[code] ?? code;
