@@ -806,3 +806,10 @@ html[data-tab-style='icons'] .mode-switch button { padding: 0 9px; position: rel
 .status-chip.quiet { background: color-mix(in srgb, #c9a227 20%, transparent); color: #a07c00; }
 .status-chip.ok { background: color-mix(in srgb, #2e9d57 15%, transparent); color: #2e9d57; }
 .health-bulk { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- backup and restore ---------- */
+.backup-section { gap: 8px; }
+.backup-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.backup-status { font-size: 13px; }
+.backup-confirm { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface2); font-size: 13px; }
+.select-sm { height: 26px; padding: 0 6px; font-size: 12px; width: auto; display: inline-block; }

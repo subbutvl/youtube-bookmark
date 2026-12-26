@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { isTauri } from '../lib/storage';
 import { errorText, MINIMIZE_TO_TRAY_PREF, useLibrary, usePref, useStore, type Density, type ThemePref } from '../state';
 import { applyTabStyle, applyTypography, FONT_FAMILIES, FONT_FAMILY_PREF, FONT_SIZE_PREF, TAB_STYLE_PREF, type FontFamily, type FontSize, type TabStyle } from '../lib/typography';
+import { BackupSection } from './BackupSection';
 import { Dialog } from './Dialog';
 import { IconDownload, IconUpload } from './Icons';
 
@@ -73,6 +74,7 @@ export function SettingsDialog({ onClose, theme, setTheme, density, setDensity, 
           </div>
         )}
         {extra}
+        <BackupSection />
         <div className="field">
           <span>Appearance</span>
           <div className="seg" role="group" aria-label="Theme">
